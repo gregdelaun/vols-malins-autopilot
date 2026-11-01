@@ -19,7 +19,7 @@ ${fares.deals.map((x, i) => `${i + 1}. ${x.city} (${x.country}) — ${Math.round
 Rends un JSON STRICT, sans texte autour, avec :
 - "intro": 1 phrase d'accroche punchy (max 18 mots), ton direct, pas de "bonjour".
 - "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = 1 à 2 phrases vivantes mentionnant le prix et les dates, varie les formulations, ajoute un micro-argument concret par ville.
-- "outro": 1 phrase appelant à s'abonner, rappelant que les prix bougent.
+- "outro": 2 phrases courtes : (a) rappelle que le lien du vol ET de l'hôtel est en description ; (b) appelle à s'abonner car les prix bougent vite.
 - "title": titre YouTube accrocheur < 80 caractères, un emoji, le meilleur prix, et OBLIGATOIREMENT le mot "Charleroi" (ex: "Vols depuis Charleroi dès 35€ ✈️"). C'est essentiel pour toucher le public belge.
 - "description": description YouTube avec la liste numérotée, un disclaimer prix/bagages, et ces hashtags à la fin : #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers #Voyage.
 Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).

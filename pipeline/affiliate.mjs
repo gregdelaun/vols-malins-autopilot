@@ -24,15 +24,18 @@ const hotelLink = (city) => {
   return MARKER ? `${base}&marker=${MARKER}` : base;
 };
 
-const lines = fares.deals.map((d, i) =>
-  `${i + 1}. ${d.city} — ✈️ ${flightLink(d)}`);
+const hotelLines = fares.deals.map((d, i) =>
+  `${i + 1}. ${d.city} 👉 ${hotelLink(d.city)}`);
+const flightLines = fares.deals.map((d, i) =>
+  `${i + 1}. ${d.city} 👉 ${flightLink(d)}`);
 
 const block =
-`\n\n━━━━━━━━━━━━━━━\n🎟️ RÉSERVE CES VOLS (prix live) :\n${lines.join("\n")}\n` +
-`🏨 Hôtels pas chers : ${hotelLink(fares.deals[0].city)}\n` +
-(MARKER ? "" : "\n⚠️ (liens non trackés — ajoute TRAVELPAYOUTS_MARKER dans .env pour toucher les commissions)\n") +
+`\n\n━━━━━━━━━━━━━━━\n` +
+`🏨 OÙ DORMIR PAS CHER (compare les meilleurs prix hôtels) :\n${hotelLines.join("\n")}\n\n` +
+`✈️ RÉSERVE TON VOL (prix en direct) :\n${flightLines.join("\n")}\n` +
+(MARKER ? "" : "\n⚠️ (liens non trackés — ajoute TRAVELPAYOUTS_MARKER dans .env)\n") +
 `━━━━━━━━━━━━━━━\n` +
-`Liens affiliés : si tu réserves via ces liens, tu soutiens la chaîne sans payer plus cher. 🙏`;
+`💡 Astuce : réserve ton vol ET ton hôtel via les liens ci-dessus — mêmes prix pour toi, et tu soutiens la chaîne. 🙏`;
 
 // évite les doublons si relancé
 script.description = script.description.split("\n\n━━━━━━━━━━━━━━━")[0] + block;
