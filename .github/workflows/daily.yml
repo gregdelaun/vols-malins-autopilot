@@ -38,7 +38,7 @@ jobs:
           node pipeline/photos.mjs
           node pipeline/tts.mjs
           node pipeline/captions.mjs
-          npx remotion render src/index.ts Deals out/video.mp4 --concurrency=2
+          npx remotion render src/index.ts Deals out/video.mp4 --concurrency=1
           npx remotion still src/index.ts Thumbnail out/thumb.jpg
 
       - name: Upload YouTube
