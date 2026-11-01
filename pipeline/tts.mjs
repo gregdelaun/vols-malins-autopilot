@@ -20,7 +20,7 @@ const segments = [
 
 const FR_VOICE = "Thomas"; // voix macOS fr_FR
 const EL_VOICE = process.env.ELEVENLABS_VOICE_ID || "";
-const GEMINI_VOICE = process.env.GEMINI_TTS_VOICE || "Puck"; // ton enthousiaste
+const GEMINI_VOICE = process.env.GEMINI_TTS_VOICE || "Kore"; // ton enthousiaste
 const STYLE = "Lis comme un youtubeur voyage, ton dynamique, enthousiaste et naturel, débit vif : ";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
