@@ -14,7 +14,7 @@ const d = (s) => new Intl.DateTimeFormat("fr-BE", { day: "numeric", month: "long
 
 const PROMPT = `Tu es le scénariste d'une chaîne YouTube francophone (public belge) sur les bons plans vols.
 Voici les offres réelles de la semaine (départ ${fares.originName}) :
-${fares.deals.map((x, i) => `${i + 1}. ${x.city} (${x.country}) — ${x.total}€ A/R, ${x.depart} → ${x.retour}`).join("\n")}
+${fares.deals.map((x, i) => `${i + 1}. ${x.city} (${x.country}) — ${Math.round(x.total)} euros aller-retour, ${x.depart} → ${x.retour}`).join("\n")}
 
 Rends un JSON STRICT, sans texte autour, avec :
 - "intro": 1 phrase d'accroche punchy (max 18 mots), ton direct, pas de "bonjour".
@@ -23,18 +23,21 @@ Rends un JSON STRICT, sans texte autour, avec :
 - "title": titre YouTube accrocheur < 80 caractères, un emoji, le meilleur prix, et OBLIGATOIREMENT le mot "Charleroi" (ex: "Vols depuis Charleroi dès 35€ ✈️"). C'est essentiel pour toucher le public belge.
 - "description": description YouTube avec la liste numérotée, un disclaimer prix/bagages, et ces hashtags à la fin : #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers #Voyage.
 Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
-IMPORTANT (texte lu à voix haute) : dans "intro", "items" et "outro", écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R" (la voix off doit prononcer "aller-retour").`;
+IMPORTANT (texte lu à voix haute) : dans "intro", "items" et "outro", écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R".
+IMPORTANT (prix) : donne TOUJOURS les prix ARRONDIS à l'euro, SANS centimes ni décimales (ex: "35 euros", jamais "35,38"). N'invente pas de prix, utilise ceux donnés ci-dessus (déjà arrondis).`;
 
 function validate(parsed) {
   if (!Array.isArray(parsed.items) || parsed.items.length !== fares.deals.length)
     throw new Error("items mal alignés");
   // réaligne les villes sur la data réelle (anti-hallucination)
   parsed.items = parsed.items.map((it, i) => ({ city: fares.deals[i].city, line: it.line }));
-  // "A/R" lu à voix haute = "aller-retour" (voix + sous-titres)
-  const sayAR = (t) => (t || "").replace(/\bA\s*\/\s*R\b/gi, "aller-retour");
-  parsed.intro = sayAR(parsed.intro);
-  parsed.outro = sayAR(parsed.outro);
-  parsed.items = parsed.items.map((it) => ({ city: it.city, line: sayAR(it.line) }));
+  // "A/R" → "aller-retour" ET prix sans décimales (ex "35,38 euros" → "35 euros")
+  const clean = (t) => (t || "")
+    .replace(/\bA\s*\/\s*R\b/gi, "aller-retour")
+    .replace(/(\d+)[.,]\d{1,2}(\s*(?:€|euros?))/gi, "$1$2");
+  parsed.intro = clean(parsed.intro);
+  parsed.outro = clean(parsed.outro);
+  parsed.items = parsed.items.map((it) => ({ city: it.city, line: clean(it.line) }));
   // garde-fou ciblage : "Charleroi" DOIT être dans le titre
   if (parsed.title && !/charleroi/i.test(parsed.title)) {
     parsed.title = `${parsed.title} — depuis Charleroi`.slice(0, 95);
