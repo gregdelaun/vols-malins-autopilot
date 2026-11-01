@@ -19,7 +19,11 @@ const oauth2 = new google.auth.OAuth2(client_id, client_secret, redirect);
 const url = oauth2.generateAuthUrl({
   access_type: "offline",
   prompt: "consent",
-  scope: ["https://www.googleapis.com/auth/youtube.upload"],
+  scope: [
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly", // lecture vues/stats
+    "https://www.googleapis.com/auth/yt-analytics.readonly", // rétention, durée de visionnage
+  ],
 });
 
 const server = createServer(async (req, res) => {
