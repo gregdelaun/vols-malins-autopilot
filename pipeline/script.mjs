@@ -20,15 +20,19 @@ Rends un JSON STRICT, sans texte autour, avec :
 - "intro": 1 phrase d'accroche punchy (max 18 mots), ton direct, pas de "bonjour".
 - "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = 1 à 2 phrases vivantes mentionnant le prix et les dates, varie les formulations, ajoute un micro-argument concret par ville.
 - "outro": 1 phrase appelant à s'abonner, rappelant que les prix bougent.
-- "title": titre YouTube accrocheur < 70 caractères avec un emoji et le meilleur prix.
-- "description": description YouTube avec la liste numérotée, un disclaimer prix/bagages, 3 hashtags.
-Français de Belgique, tutoiement, zéro blabla IA.`;
+- "title": titre YouTube accrocheur < 80 caractères, un emoji, le meilleur prix, et OBLIGATOIREMENT le mot "Charleroi" (ex: "Vols depuis Charleroi dès 35€ ✈️"). C'est essentiel pour toucher le public belge.
+- "description": description YouTube avec la liste numérotée, un disclaimer prix/bagages, et ces hashtags à la fin : #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers #Voyage.
+Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).`;
 
 function validate(parsed) {
   if (!Array.isArray(parsed.items) || parsed.items.length !== fares.deals.length)
     throw new Error("items mal alignés");
   // réaligne les villes sur la data réelle (anti-hallucination)
   parsed.items = parsed.items.map((it, i) => ({ city: fares.deals[i].city, line: it.line }));
+  // garde-fou ciblage : "Charleroi" DOIT être dans le titre
+  if (parsed.title && !/charleroi/i.test(parsed.title)) {
+    parsed.title = `${parsed.title} — depuis Charleroi`.slice(0, 95);
+  }
   return parsed;
 }
 

@@ -33,13 +33,20 @@ function oauthClient() {
 if (!existsSync(VIDEO)) { console.error("out/video.mp4 introuvable — lance le rendu d'abord."); process.exit(1); }
 
 const yt = google.youtube({ version: "v3", auth: oauthClient() });
-const tags = ["vols pas chers", "bons plans voyage", "Charleroi", "Ryanair", "voyage", "Belgique"];
+const tags = [
+  "Charleroi", "aéroport Charleroi", "Brussels South Charleroi", "Belgique",
+  "vols pas chers", "bons plans Belgique", "voyage pas cher", "Ryanair",
+  "bons plans voyage", "vol depuis la Belgique", "weekend pas cher",
+];
 
 console.log(`Upload "${script.title}" (${PRIVACY})…`);
 const res = await yt.videos.insert({
   part: ["snippet", "status"],
   requestBody: {
-    snippet: { title: script.title.slice(0, 100), description: script.description, tags, categoryId: "19" }, // 19 = Travel & Events
+    snippet: {
+      title: script.title.slice(0, 100), description: script.description, tags, categoryId: "19", // 19 = Travel & Events
+      defaultLanguage: "fr", defaultAudioLanguage: "fr",
+    },
     status: { privacyStatus: PRIVACY, selfDeclaredMadeForKids: false },
   },
   media: { body: createReadStream(VIDEO) },
