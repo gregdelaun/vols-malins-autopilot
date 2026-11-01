@@ -44,4 +44,14 @@ const res = await yt.videos.insert({
   },
   media: { body: createReadStream(VIDEO) },
 });
-console.log(`✓ en ligne : https://youtu.be/${res.data.id}  (statut ${PRIVACY})`);
+const videoId = res.data.id;
+console.log(`✓ en ligne : https://youtu.be/${videoId}  (statut ${PRIVACY})`);
+
+// Miniature personnalisée si présente
+const THUMB = join(ROOT, "out", "thumb.jpg");
+if (existsSync(THUMB)) {
+  try {
+    await yt.thumbnails.set({ videoId, media: { body: createReadStream(THUMB) } });
+    console.log("✓ miniature appliquée");
+  } catch (e) { console.warn("⚠ miniature non appliquée:", e.message); }
+}

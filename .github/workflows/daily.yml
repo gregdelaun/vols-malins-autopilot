@@ -31,6 +31,7 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           TRAVELPAYOUTS_MARKER: ${{ secrets.TRAVELPAYOUTS_MARKER }}
         run: |
+          mkdir -p data out public/photos public/audio
           node pipeline/fetch.mjs
           node pipeline/script.mjs
           node pipeline/affiliate.mjs
@@ -38,6 +39,7 @@ jobs:
           node pipeline/tts.mjs
           node pipeline/captions.mjs
           npx remotion render src/index.ts Deals out/video.mp4 --concurrency=2
+          npx remotion still src/index.ts Thumbnail out/thumb.jpg
 
       - name: Upload YouTube
         env:

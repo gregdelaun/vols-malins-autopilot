@@ -1,6 +1,6 @@
 // Collecte les meilleures offres de vols aller-retour au départ de Charleroi (CRL)
 // via l'API publique Ryanair. Écrit data/fares.json
-import { writeFileSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -69,5 +69,6 @@ const payload = {
   deals: top,
 };
 
+mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(payload, null, 2));
 console.log(`OK ${top.length} destinations, dès ${top[0]?.total}€ A/R (${top[0]?.city})`);

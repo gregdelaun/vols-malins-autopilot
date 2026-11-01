@@ -16,5 +16,6 @@ echo "④ Photos…"      && node pipeline/photos.mjs
 echo "⑤ Voix…"        && node pipeline/tts.mjs
 echo "⑥ Sous-titres…" && node pipeline/captions.mjs
 echo "⑦ Rendu…"       && npx remotion render src/index.ts Deals out/video.mp4 $RENDER_FLAGS
-echo "✅ out/video.mp4 prêt"
+npx remotion still src/index.ts Thumbnail out/thumb.jpg $RENDER_FLAGS
+echo "✅ out/video.mp4 + thumb.jpg prêts"
 [ "${UPLOAD:-0}" = "1" ] && { echo "⑧ Upload YouTube…"; node pipeline/upload.mjs; }
