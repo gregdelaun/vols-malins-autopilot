@@ -29,7 +29,7 @@ export const Thumbnail: React.FC<Props> = ({ fares, photos }) => {
         position: "absolute", top: 40, left: 40, background: "#ef4444", color: "white",
         fontFamily: SANS, fontWeight: 900, fontSize: 46, padding: "14px 32px", borderRadius: 16,
         letterSpacing: 1, boxShadow: "0 8px 30px rgba(0,0,0,0.5)",
-      }}>✈️ DÉPART CHARLEROI</div>
+      }}>✈️ DÉPART {((fares as any).originCity || "Charleroi").toUpperCase()}</div>
 
       <div style={{ position: "absolute", left: 50, top: 150, width: 760 }}>
         <div style={{ fontSize: 56 }}>{FLAG[best.country] ?? "🌍"}</div>

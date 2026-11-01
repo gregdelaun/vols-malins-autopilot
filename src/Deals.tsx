@@ -62,7 +62,7 @@ const Scrim: React.FC = () => (
 );
 
 // HOOK 3s : plus belle image + prix choc instantané + accroche courte
-const Hook: React.FC<{ deals: Deal[]; week: string }> = ({ deals, week }) => {
+const Hook: React.FC<{ deals: Deal[]; week: string; city: string }> = ({ deals, week, city }) => {
   const f = useCurrentFrame(); const { fps } = useVideoConfig();
   const best = Math.round(deals[0].total);
   const pop = spring({ frame: f, fps, config: { damping: 9, stiffness: 180 } });
@@ -78,7 +78,7 @@ const Hook: React.FC<{ deals: Deal[]; week: string }> = ({ deals, week }) => {
       <div style={{
         fontSize: 60, fontWeight: 800, color: "white", fontFamily: SANS, marginTop: 6,
         opacity: slam, textShadow: "0 6px 30px rgba(0,0,0,0.8)",
-      }}>DEPUIS CHARLEROI</div>
+      }}>DEPUIS {city.toUpperCase()}</div>
       <div style={{
         marginTop: 30, fontSize: 90, fontWeight: 900, color: "white", fontFamily: SANS,
         transform: `scale(${0.5 + pop * 0.5})`,
@@ -220,7 +220,7 @@ export const Deals: React.FC<Props> = ({ fares, script, timing, photos, captions
       <Sequence from={at(intro)} durationInFrames={frames(intro)}>
         <Backdrop imgs={introImgs} seed={0} durFrames={frames(intro)} />
         <Scrim />
-        <Hook deals={fares.deals} week={fares.weekLabel} />
+        <Hook deals={fares.deals} week={fares.weekLabel} city={(fares as any).originCity || "Charleroi"} />
       </Sequence>
 
       {fares.deals.map((deal, i) => {
