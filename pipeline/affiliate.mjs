@@ -29,6 +29,14 @@ const hotelLines = fares.deals.map((d, i) =>
 const flightLines = fares.deals.map((d, i) =>
   `${i + 1}. ${d.city} 👉 ${flightLink(d)}`);
 
+// --- FRONT-LOAD : CTA + meilleur lien dès les 3 premières lignes (seules visibles
+//     avant "…plus" sur YouTube) → maximise le taux de clic affilié. ---
+const best = fares.deals[0];
+const front =
+`👉 RÉSERVE CES VOLS (prix en direct) — liens cliquables plus bas ⬇️\n` +
+`✈️ Top du moment : ${best.city} dès ${Math.round(best.total)}€ aller-retour 👉 ${flightLink(best)}\n` +
+`━━━━━━━━━━━━━━━\n\n`;
+
 const block =
 `\n\n━━━━━━━━━━━━━━━\n` +
 `🏨 OÙ DORMIR PAS CHER (compare les meilleurs prix hôtels) :\n${hotelLines.join("\n")}\n\n` +
@@ -37,7 +45,12 @@ const block =
 `━━━━━━━━━━━━━━━\n` +
 `💡 Astuce : réserve ton vol ET ton hôtel via les liens ci-dessus — mêmes prix pour toi, et tu soutiens la chaîne. 🙏`;
 
-// évite les doublons si relancé
-script.description = script.description.split("\n\n━━━━━━━━━━━━━━━")[0] + block;
+// Repart d'une description propre (retire un éventuel front/bloc déjà injecté si relancé)
+let base = script.description
+  .replace(/^👉 RÉSERVE CES VOLS[\s\S]*?━━━━━━━━━━━━━━━\n\n/, "")  // ancien front-load
+  .split("\n\n━━━━━━━━━━━━━━━\n🏨")[0]                              // ancien bloc liens
+  .trim();
+
+script.description = front + base + block;
 writeFileSync(join(ROOT, "data", "script.json"), JSON.stringify(script, null, 2));
 console.log(MARKER ? "Liens affiliés injectés (trackés)." : "Liens injectés (placeholders, pas de marker).");

@@ -12,9 +12,15 @@ const OUT = join(__dir, "..", "data", "script.json");
 const fares = JSON.parse(readFileSync(DATA, "utf8"));
 const d = (s) => new Intl.DateTimeFormat("fr-BE", { day: "numeric", month: "long" }).format(new Date(s));
 
-const PROMPT = `Tu es le scénariste d'une chaîne YouTube francophone (public belge) sur les bons plans vols.
+const SHORT = process.env.SHORT === "1";
+
+const DEALS_TXT = fares.deals
+  .map((x, i) => `${i + 1}. ${x.city} (${x.country}) — ${Math.round(x.total)} euros aller-retour, ${x.depart} → ${x.retour}`)
+  .join("\n");
+
+const PROMPT_LONG = `Tu es le scénariste d'une chaîne YouTube francophone (public belge) sur les bons plans vols.
 Voici les offres réelles de la semaine (départ ${fares.originName}) :
-${fares.deals.map((x, i) => `${i + 1}. ${x.city} (${x.country}) — ${Math.round(x.total)} euros aller-retour, ${x.depart} → ${x.retour}`).join("\n")}
+${DEALS_TXT}
 
 Rends un JSON STRICT, sans texte autour, avec :
 - "intro": 1 phrase d'accroche punchy (max 18 mots), ton direct, pas de "bonjour".
@@ -25,6 +31,22 @@ Rends un JSON STRICT, sans texte autour, avec :
 Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
 IMPORTANT (texte lu à voix haute) : dans "intro", "items" et "outro", écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R".
 IMPORTANT (prix) : donne TOUJOURS les prix ARRONDIS à l'euro, SANS centimes ni décimales (ex: "35 euros", jamais "35,38"). N'invente pas de prix, utilise ceux donnés ci-dessus (déjà arrondis).`;
+
+const PROMPT_SHORT = `Tu es le scénariste d'un YouTube SHORT francophone (public belge) sur les bons plans vols. Format vertical ultra-court (~30 secondes), rythme rapide, zéro temps mort.
+Voici les ${fares.deals.length} offres réelles du jour (départ ${fares.originName}) :
+${DEALS_TXT}
+
+Rends un JSON STRICT, sans texte autour, avec :
+- "intro": un HOOK choc de max 10 mots qui doit scotcher dans les 3 premières secondes, en annonçant le prix le plus bas. Ex: "Un aller-retour depuis Charleroi à 36 euros, sérieux ?!"
+- "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = UNE seule phrase très courte (max 14 mots) avec la ville + le prix, ton punchy. Pas de dates (trop long à l'oral).
+- "outro": UNE phrase de max 12 mots : liens en description + abonne-toi. Ex: "Tous les liens en description, abonne-toi pour les prochains !"
+- "title": titre YouTube Short accrocheur < 70 caractères, un emoji, le meilleur prix, OBLIGATOIREMENT le mot "Charleroi", et se terminant par " #Shorts". Ex: "Vols Charleroi dès 36€ ✈️ #Shorts".
+- "description": courte (3-4 lignes), la liste numérotée des ${fares.deals.length} villes+prix, un mini-disclaimer prix, et ces hashtags à la fin : #Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers.
+Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
+IMPORTANT (texte lu à voix haute) : écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R". Reste BREF : chaque phrase doit se dire en quelques secondes.
+IMPORTANT (prix) : prix ARRONDIS à l'euro, SANS décimales (ex: "36 euros", jamais "36,20"). N'invente pas de prix, utilise ceux ci-dessus.`;
+
+const PROMPT = SHORT ? PROMPT_SHORT : PROMPT_LONG;
 
 function validate(parsed) {
   if (!Array.isArray(parsed.items) || parsed.items.length !== fares.deals.length)
@@ -42,6 +64,10 @@ function validate(parsed) {
   if (parsed.title && !/charleroi/i.test(parsed.title)) {
     parsed.title = `${parsed.title} — depuis Charleroi`.slice(0, 95);
   }
+  // garde-fou Short : "#Shorts" dans le titre (classification YouTube)
+  if (SHORT && parsed.title && !/#shorts/i.test(parsed.title)) {
+    parsed.title = `${parsed.title.slice(0, 85).trim()} #Shorts`;
+  }
   return parsed;
 }
 
@@ -51,6 +77,18 @@ function template() {
     line: `${x.city}, en ${x.country}, pour ${Math.round(x.total)} euros aller-retour. Départ le ${d(x.depart)}, retour le ${d(x.retour)}.`,
   }));
   const best = fares.deals[0];
+  if (SHORT) {
+    return {
+      title: `Vols Charleroi dès ${Math.round(best.total)}€ ✈️ #Shorts`,
+      description:
+        `${fares.deals.length} vols aller-retour pas chers depuis Bruxelles-Charleroi, prix du jour.\n\n` +
+        fares.deals.map((x, i) => `${i + 1}. ${x.city} — ${Math.round(x.total)}€`).join("\n") +
+        `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers`,
+      intro: `Un aller-retour depuis Charleroi à ${Math.round(best.total)} euros, c'est possible !`,
+      items,
+      outro: `Tous les liens en description, abonne-toi pour les prochains bons plans !`,
+    };
+  }
   return {
     title: `✈️ ${fares.deals.length} vols pas chers depuis Charleroi — dès ${Math.round(best.total)}€ A/R`,
     description:

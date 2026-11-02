@@ -69,7 +69,33 @@ const deals = (json.fares || [])
     return acc;
   }, {});
 
-const top = Object.values(deals).sort((a, b) => a.total - b.total).slice(0, 8);
+// Nombre de destinations mises en avant.
+//  - mode Short (SHORT=1) : 3 destinations → vidéo courte (~30-40s), idéale pour le feed Shorts.
+//  - mode long : 8 (défaut historique).
+const pool = Object.values(deals).sort((a, b) => a.total - b.total);
+const SHORT = process.env.SHORT === "1";
+const COUNT = parseInt(process.env.DEALS_COUNT || (SHORT ? "3" : "8"), 10);
+
+let top;
+if (SHORT) {
+  // Rotation quotidienne : un trio DIFFÉRENT chaque jour, pris parmi les ~12 meilleures
+  // offres → chaque Short est unique (pas de duplication = pas de bruit sur la chaîne).
+  const POOL = pool.slice(0, Math.min(12, pool.length));
+  const dayIdx = Math.floor(Date.now() / 864e5); // index du jour (epoch/jour)
+  // Le vol LE MOINS CHER est toujours en tête (hook fort chaque jour) ; les autres
+  // destinations tournent jour après jour → contenu unique sans perdre l'accroche prix.
+  const picked = POOL.length ? [POOL[0]] : [];
+  const rest = POOL.slice(1);
+  const start = rest.length ? (dayIdx * (COUNT - 1)) % rest.length : 0;
+  for (let k = 0; k < COUNT - 1 && picked.length < POOL.length; k++) {
+    picked.push(rest[(start + k) % rest.length]);
+  }
+  // dédoublonne (si POOL < COUNT) et re-trie par prix pour un classement propre
+  top = picked.filter((d, i, a) => a.findIndex((x) => x.iata === d.iata) === i)
+              .sort((a, b) => a.total - b.total);
+} else {
+  top = pool.slice(0, COUNT);
+}
 
 const payload = {
   origin: ORIGIN,

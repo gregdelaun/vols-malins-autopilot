@@ -1,8 +1,11 @@
-name: Vidéos quotidiennes (multi-aéroports)
+name: Short quotidien (Charleroi)
 
 on:
   schedule:
-    - cron: "0 16 * * *"   # 16:00 UTC = 17h (hiver) / 18h (été) Bruxelles
+    # Tous les jours 16:00 UTC (= 17h/18h Bruxelles). Format Short : chaque jour
+    # met en avant un TRIO de destinations DIFFÉRENT (rotation dans fetch.mjs) →
+    # contenu unique quotidien, pas de duplication/bruit sur la chaîne.
+    - cron: "0 16 * * *"
   workflow_dispatch:
     inputs:
       airports:
@@ -53,6 +56,7 @@ jobs:
       - name: Pipeline (${{ matrix.airport }})
         env:
           ORIGIN_IATA: ${{ matrix.airport }}
+          SHORT: "1"   # format YouTube Short : 3 destinations, ~30-40s, vertical
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           TRAVELPAYOUTS_MARKER: ${{ secrets.TRAVELPAYOUTS_MARKER }}
@@ -74,7 +78,9 @@ jobs:
           # Une chaîne pour tous les aéroports (token partagé). Pour une chaîne par
           # aéroport : créer YT_REFRESH_TOKEN_<IATA> et adapter cette ligne.
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          YT_PRIVACY: ${{ vars.YT_PRIVACY || 'private' }}
+          # public par défaut : la vidéo hebdo doit être visible pour générer des vues
+          # (sinon elle dort en privé). Surchargeable via repo variable YT_PRIVACY.
+          YT_PRIVACY: ${{ vars.YT_PRIVACY || 'public' }}
         run: node pipeline/upload.mjs
 
       - name: Alerte mail si échec
