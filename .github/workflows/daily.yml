@@ -71,6 +71,16 @@ jobs:
           npx remotion render src/index.ts Deals out/video.mp4 --concurrency=1
           npx remotion still src/index.ts Thumbnail out/thumb.jpg --concurrency=1
 
+      - name: Sauvegarde la vidéo (repost TikTok / Reels)
+        uses: actions/upload-artifact@v4
+        with:
+          name: short-${{ matrix.airport }}
+          path: |
+            out/video.mp4
+            out/thumb.jpg
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: Upload YouTube (${{ matrix.airport }})
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
