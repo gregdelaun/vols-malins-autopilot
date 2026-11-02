@@ -11,6 +11,7 @@ const fares = JSON.parse(readFileSync(join(ROOT, "data", "fares.json"), "utf8"))
 const script = JSON.parse(readFileSync(join(ROOT, "data", "script.json"), "utf8"));
 
 const MARKER = process.env.TRAVELPAYOUTS_MARKER || "";
+const TELEGRAM = process.env.SITE_TELEGRAM || "https://t.me/volsmalinsbe"; // canal bons plans
 const ddmm = (iso) => { const [, m, d] = iso.split("-"); return d + m; };
 
 // Lien de recherche Aviasales : ORIGIN+DDMM(aller)+DEST+DDMM(retour)+nbPax
@@ -35,6 +36,7 @@ const best = fares.deals[0];
 const front =
 `👉 RÉSERVE CES VOLS (prix en direct) — liens cliquables plus bas ⬇️\n` +
 `✈️ Top du moment : ${best.city} dès ${Math.round(best.total)}€ aller-retour 👉 ${flightLink(best)}\n` +
+`📣 Bons plans en avant-première sur Telegram 👉 ${TELEGRAM}\n` +
 `━━━━━━━━━━━━━━━\n\n`;
 
 const block =
@@ -43,6 +45,7 @@ const block =
 `✈️ RÉSERVE TON VOL (prix en direct) :\n${flightLines.join("\n")}\n` +
 (MARKER ? "" : "\n⚠️ (liens non trackés — ajoute TRAVELPAYOUTS_MARKER dans .env)\n") +
 `━━━━━━━━━━━━━━━\n` +
+`📣 Rejoins le canal Telegram pour les bons plans en avant-première : ${TELEGRAM}\n` +
 `💡 Astuce : réserve ton vol ET ton hôtel via les liens ci-dessus — mêmes prix pour toi, et tu soutiens la chaîne. 🙏`;
 
 // Repart d'une description propre (retire un éventuel front/bloc déjà injecté si relancé)

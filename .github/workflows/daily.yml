@@ -57,6 +57,7 @@ jobs:
         env:
           ORIGIN_IATA: ${{ matrix.airport }}
           SHORT: "1"   # format YouTube Short : 3 destinations, ~30-40s, vertical
+          SITE_TELEGRAM: ${{ vars.SITE_TELEGRAM }}   # lien canal Telegram (CTA description)
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           TRAVELPAYOUTS_MARKER: ${{ secrets.TRAVELPAYOUTS_MARKER }}

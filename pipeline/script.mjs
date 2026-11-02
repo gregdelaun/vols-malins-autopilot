@@ -39,7 +39,7 @@ ${DEALS_TXT}
 Rends un JSON STRICT, sans texte autour, avec :
 - "intro": un HOOK choc de max 10 mots qui doit scotcher dans les 3 premières secondes, en annonçant le prix le plus bas. Ex: "Un aller-retour depuis Charleroi à 36 euros, sérieux ?!"
 - "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = UNE seule phrase très courte (max 14 mots) avec la ville + le prix, ton punchy. Pas de dates (trop long à l'oral).
-- "outro": UNE phrase de max 12 mots : liens en description + abonne-toi. Ex: "Tous les liens en description, abonne-toi pour les prochains !"
+- "outro": UNE phrase courte (max 15 mots) : rejoins le canal Telegram pour les bons plans en avant-première + abonne-toi. Ex: "Rejoins le Telegram en description pour les deals en avant-première, et abonne-toi !"
 - "title": titre YouTube Short accrocheur < 70 caractères, un emoji, le meilleur prix, OBLIGATOIREMENT le mot "Charleroi", et se terminant par " #Shorts". Ex: "Vols Charleroi dès 36€ ✈️ #Shorts".
 - "description": courte (3-4 lignes), la liste numérotée des ${fares.deals.length} villes+prix, un mini-disclaimer prix, et ces hashtags à la fin : #Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers.
 Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
@@ -86,7 +86,7 @@ function template() {
         `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers`,
       intro: `Un aller-retour depuis Charleroi à ${Math.round(best.total)} euros, c'est possible !`,
       items,
-      outro: `Tous les liens en description, abonne-toi pour les prochains bons plans !`,
+      outro: `Rejoins le canal Telegram en description pour les deals en avant-première, et abonne-toi !`,
     };
   }
   return {
