@@ -32,15 +32,19 @@ Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Brux
 IMPORTANT (texte lu à voix haute) : dans "intro", "items" et "outro", écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R".
 IMPORTANT (prix) : donne TOUJOURS les prix ARRONDIS à l'euro, SANS centimes ni décimales (ex: "35 euros", jamais "35,38"). N'invente pas de prix, utilise ceux donnés ci-dessus (déjà arrondis).`;
 
+const ANGLE_TXT = fares.angle?.prompt ? `ANGLE DU JOUR (respecte-le dans le hook, les phrases et le titre) — ${fares.angle.prompt}` : "";
+
 const PROMPT_SHORT = `Tu es le scénariste d'un YouTube SHORT francophone (public belge) sur les bons plans vols. Format vertical ultra-court (~30 secondes), rythme rapide, zéro temps mort.
 Voici les ${fares.deals.length} offres réelles du jour (départ ${fares.originName}) :
 ${DEALS_TXT}
 
+${ANGLE_TXT}
+
 Rends un JSON STRICT, sans texte autour, avec :
-- "intro": un HOOK choc de max 10 mots qui doit scotcher dans les 3 premières secondes, en annonçant le prix le plus bas. Ex: "Un aller-retour depuis Charleroi à 36 euros, sérieux ?!"
+- "intro": un HOOK de max 12 mots qui scotche dans les 3 premières secondes, dans l'esprit de l'ANGLE ci-dessus, et qui cite le prix le plus bas.
 - "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = UNE seule phrase très courte (max 14 mots) avec la ville + le prix, ton punchy. Pas de dates (trop long à l'oral).
 - "outro": UNE phrase courte (max 15 mots) : rejoins le canal Telegram pour les bons plans en avant-première + abonne-toi. Ex: "Rejoins le Telegram en description pour les deals en avant-première, et abonne-toi !"
-- "title": titre YouTube Short accrocheur < 70 caractères, un emoji, le meilleur prix, OBLIGATOIREMENT le mot "Charleroi", et se terminant par " #Shorts". Ex: "Vols Charleroi dès 36€ ✈️ #Shorts".
+- "title": titre YouTube Short < 70 caractères, un emoji, contenant le mot "Charleroi", se terminant par " #Shorts". Le titre doit coller à l'ANGLE du jour et être formulé de façon originale : INTERDIT de commencer par "Vols Charleroi dès" (formule déjà trop utilisée sur la chaîne). Varie la structure : question, défi, comparaison, curiosité. Ex selon l'angle : "Marre de la pluie ? Soleil à 33€ depuis Charleroi ☀️ #Shorts", "Un week-end moins cher qu'un resto (Charleroi) 🍝 #Shorts", "3 villes que personne ne connaît, dès Charleroi 🤫 #Shorts".
 - "description": courte (3-4 lignes), la liste numérotée des ${fares.deals.length} villes+prix, un mini-disclaimer prix, et ces hashtags à la fin : #Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers.
 Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
 IMPORTANT (texte lu à voix haute) : écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R". Reste BREF : chaque phrase doit se dire en quelques secondes.
@@ -64,6 +68,8 @@ function validate(parsed) {
   if (parsed.title && !/charleroi/i.test(parsed.title)) {
     parsed.title = `${parsed.title} — depuis Charleroi`.slice(0, 95);
   }
+  // anti-répétition : la formule "Vols Charleroi dès…" est bannie en mode Short
+  if (SHORT && parsed.title && /^\s*vols?\s+(depuis\s+)?charleroi\s+dès/i.test(parsed.title)) parsed.title = template().title;
   // garde-fou Short : "#Shorts" dans le titre (classification YouTube)
   if (SHORT && parsed.title && !/#shorts/i.test(parsed.title)) {
     parsed.title = `${parsed.title.slice(0, 85).trim()} #Shorts`;
@@ -79,7 +85,11 @@ function template() {
   const best = fares.deals[0];
   if (SHORT) {
     return {
-      title: `Vols Charleroi dès ${Math.round(best.total)}€ ✈️ #Shorts`,
+      title: ({
+        soleil: `Marre de la pluie ? Soleil à ${Math.round(best.total)}€ depuis Charleroi ☀️ #Shorts`,
+        weekend: `Un week-end moins cher qu'un resto, depuis Charleroi 🍝 #Shorts`,
+        pepites: `${fares.deals.length} pépites dès Charleroi que personne ne connaît 🤫 #Shorts`,
+      })[fares.angle?.key] || `${Math.round(best.total)}€ l'aller-retour depuis Charleroi ?! ✈️ #Shorts`,
       description:
         `${fares.deals.length} vols aller-retour pas chers depuis Bruxelles-Charleroi, prix du jour.\n\n` +
         fares.deals.map((x, i) => `${i + 1}. ${x.city} — ${Math.round(x.total)}€`).join("\n") +

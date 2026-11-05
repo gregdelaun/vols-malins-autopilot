@@ -12,6 +12,14 @@ on:
         description: "Aéroports à générer (séparés par des virgules). Vide = liste par défaut."
         required: false
         default: ""
+      publish:
+        description: "Publier sur YouTube ? (false = rendu de test seulement, artifact)"
+        required: false
+        default: "true"
+      angle:
+        description: "Forcer un angle (top, soleil, weekend, pepites). Vide = rotation du jour."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -57,6 +65,7 @@ jobs:
         env:
           ORIGIN_IATA: ${{ matrix.airport }}
           SHORT: "1"   # format YouTube Short : 3 destinations, ~30-40s, vertical
+          ANGLE: ${{ github.event.inputs.angle }}   # vide = angle tournant du jour
           SITE_TELEGRAM: ${{ vars.SITE_TELEGRAM }}   # lien canal Telegram (CTA description)
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
@@ -83,6 +92,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload YouTube (${{ matrix.airport }})
+        if: github.event.inputs.publish != 'false'
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}

@@ -22,32 +22,33 @@ const TODAY = new Date();
 const fmt = (d) => d.toISOString().slice(0, 10);
 const addDays = (n) => { const d = new Date(TODAY); d.setDate(d.getDate() + n); return d; };
 
-const url =
-  `https://www.ryanair.com/api/farfnd/v4/roundTripFares?` +
-  new URLSearchParams({
-    departureAirportIataCode: ORIGIN,
-    outboundDepartureDateFrom: fmt(addDays(3)),
-    outboundDepartureDateTo: fmt(addDays(45)),
-    inboundDepartureDateFrom: fmt(addDays(3)),
-    inboundDepartureDateTo: fmt(addDays(60)),
-    durationFrom: "2",
-    durationTo: "5",
-    market: A.market,
-    language: A.lang,
-    currency: "EUR",
-    limit: "16",
-  });
+// L'API plafonne à ~20 offres par appel → 3 fenêtres de dates fusionnées (plus de choix
+// de destinations pour les angles thématiques).
+const WINDOWS = [[3, 20], [18, 40], [38, 70]];
+async function fetchWindow([from, to]) {
+  const url =
+    `https://www.ryanair.com/api/farfnd/v4/roundTripFares?` +
+    new URLSearchParams({
+      departureAirportIataCode: ORIGIN,
+      outboundDepartureDateFrom: fmt(addDays(from)),
+      outboundDepartureDateTo: fmt(addDays(to)),
+      inboundDepartureDateFrom: fmt(addDays(from)),
+      inboundDepartureDateTo: fmt(addDays(to + 10)),
+      durationFrom: "2",
+      durationTo: "5",
+      market: A.market,
+      language: A.lang,
+      currency: "EUR",
+      limit: "20",
+    });
+  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+  if (!res.ok) { console.warn("HTTP", res.status, "fenêtre", from, to); return []; }
+  return (await res.json()).fares || [];
+}
+const fares = (await Promise.all(WINDOWS.map(fetchWindow))).flat();
+if (!fares.length) { console.error("Aucune offre Ryanair"); process.exit(1); }
 
-const res = await fetch(url, {
-  headers: {
-    "User-Agent": "Mozilla/5.0",
-    "Accept": "application/json",
-  },
-});
-if (!res.ok) { console.error("HTTP", res.status); process.exit(1); }
-const json = await res.json();
-
-const deals = (json.fares || [])
+const deals = fares
   .map((f) => {
     const o = f.outbound, i = f.inbound;
     const total = (o?.price?.value ?? 0) + (i?.price?.value ?? 0);
@@ -69,30 +70,47 @@ const deals = (json.fares || [])
     return acc;
   }, {});
 
-// Nombre de destinations mises en avant.
-//  - mode Short (SHORT=1) : 3 destinations → vidéo courte (~30-40s), idéale pour le feed Shorts.
-//  - mode long : 8 (défaut historique).
 const pool = Object.values(deals).sort((a, b) => a.total - b.total);
 const SHORT = process.env.SHORT === "1";
 const COUNT = parseInt(process.env.DEALS_COUNT || (SHORT ? "3" : "8"), 10);
+const dayIdx = Math.floor(Date.now() / 864e5); // index du jour (epoch/jour)
 
-let top;
+// ANGLES (mode Short) : un thème différent chaque jour → sélection, accroche visuelle,
+// couleur et titre différents. Évite que YouTube voie « la même vidéo » tous les jours.
+const SUN = new Set(["Espagne", "Portugal", "Maroc", "Grèce", "Malte", "Chypre", "Jordanie", "Égypte", "Tunisie", "Turquie", "Israël"]);
+const FAMOUS = new Set(["BCN", "FCO", "CIA", "MAD", "LIS", "OPO", "DUB", "STN", "BGY", "MXP", "VCE", "TSF", "AGP", "ALC", "PMI",
+  "BUD", "PRG", "ATH", "NAP", "MRS", "NCE", "BLQ", "PSA", "KRK", "VIE", "BER", "EDI", "SVQ", "VLC", "RAK", "FAO", "WMI", "MLA"]);
+const dow = (iso) => new Date(iso + "T12:00:00Z").getUTCDay(); // 0=dim … 4=jeu, 5=ven
+const nights = (d) => (Date.parse(d.retour) - Date.parse(d.depart)) / 864e5;
+const ANGLES = [
+  { key: "top", line1: `${COUNT} VOLS PAS CHERS`, line2: `DEPUIS ${A.city.toUpperCase()}`, accent: "#4ade80",
+    filter: () => true,
+    prompt: "Angle : les prix les plus bas du moment. Hook = le choc du prix." },
+  { key: "soleil", line1: "MARRE DE LA PLUIE ?", line2: "CAP SUR LE SOLEIL", accent: "#facc15",
+    filter: (d) => SUN.has(d.country),
+    prompt: "Angle : fuir la grisaille belge, destinations ensoleillées. Hook = la pluie/le froid en Belgique vs le soleil pas cher. Ambiance chaleur, plage, terrasse." },
+  { key: "weekend", line1: "UN WEEK-END", line2: "AU PRIX D'UN RESTO", accent: "#f472b6",
+    filter: (d) => [4, 5].includes(dow(d.depart)) && nights(d) <= 3,
+    prompt: "Angle : escapade de week-end (départ jeudi/vendredi, 2-3 nuits) pour moins cher qu'un resto. Hook = comparaison avec le prix d'un resto/d'une soirée en Belgique." },
+  { key: "pepites", line1: `${COUNT} PÉPITES`, line2: "QUE PERSONNE NE CONNAÎT", accent: "#38bdf8",
+    filter: (d) => !FAMOUS.has(d.iata),
+    prompt: "Angle : destinations méconnues, hors des sentiers battus, sans les foules. Hook = curiosité (« tu ne connais sûrement pas… »)." },
+];
+
+let top, angle = null;
 if (SHORT) {
-  // Rotation quotidienne : un trio DIFFÉRENT chaque jour, pris parmi les ~12 meilleures
-  // offres → chaque Short est unique (pas de duplication = pas de bruit sur la chaîne).
-  const POOL = pool.slice(0, Math.min(12, pool.length));
-  const dayIdx = Math.floor(Date.now() / 864e5); // index du jour (epoch/jour)
-  // Le vol LE MOINS CHER est toujours en tête (hook fort chaque jour) ; les autres
-  // destinations tournent jour après jour → contenu unique sans perdre l'accroche prix.
+  // Angle du jour (forçable via ANGLE=soleil…), avec repli si pas assez d'offres pour ce thème.
+  const forced = ANGLES.find((a) => a.key === process.env.ANGLE);
+  const order = forced ? [forced] : ANGLES.map((_, k) => ANGLES[(dayIdx + k) % ANGLES.length]);
+  angle = order.find((a) => pool.filter(a.filter).length >= COUNT) || ANGLES[0];
+  const themed = pool.filter(angle.filter);
+  // Le moins cher du thème en tête (hook prix), les autres tournent jour après jour.
+  const POOL = themed.slice(0, Math.min(12, themed.length));
   const picked = POOL.length ? [POOL[0]] : [];
   const rest = POOL.slice(1);
   const start = rest.length ? (dayIdx * (COUNT - 1)) % rest.length : 0;
-  for (let k = 0; k < COUNT - 1 && picked.length < POOL.length; k++) {
-    picked.push(rest[(start + k) % rest.length]);
-  }
-  // dédoublonne (si POOL < COUNT) et re-trie par prix pour un classement propre
-  top = picked.filter((d, i, a) => a.findIndex((x) => x.iata === d.iata) === i)
-              .sort((a, b) => a.total - b.total);
+  for (let k = 0; k < COUNT - 1 && picked.length < POOL.length; k++) picked.push(rest[(start + k) % rest.length]);
+  top = picked.filter((d, i, a) => a.findIndex((x) => x.iata === d.iata) === i).sort((a, b) => a.total - b.total);
 } else {
   top = pool.slice(0, COUNT);
 }
@@ -108,8 +126,9 @@ const payload = {
   generatedAt: new Date().toISOString(),
   weekLabel: new Intl.DateTimeFormat(A.market, { day: "numeric", month: "long" }).format(TODAY),
   deals: top,
+  angle: angle && { key: angle.key, line1: angle.line1, line2: angle.line2, accent: angle.accent, prompt: angle.prompt },
 };
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(payload, null, 2));
-console.log(`OK ${top.length} destinations, dès ${top[0]?.total}€ A/R (${top[0]?.city})`);
+console.log(`OK ${top.length} destinations${angle ? ` [angle ${angle.key}]` : ""} (pool ${pool.length}), dès ${top[0]?.total}€ A/R (${top[0]?.city})`);

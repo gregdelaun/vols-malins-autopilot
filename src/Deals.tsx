@@ -62,7 +62,9 @@ const Scrim: React.FC = () => (
 );
 
 // HOOK 3s : plus belle image + prix choc instantané + accroche courte
-const Hook: React.FC<{ deals: Deal[]; week: string; city: string }> = ({ deals, week, city }) => {
+type Angle = { key?: string; line1?: string; line2?: string; accent?: string };
+const Hook: React.FC<{ deals: Deal[]; week: string; city: string; angle?: Angle }> = ({ deals, week, city, angle }) => {
+  const accent = angle?.accent || "#4ade80";
   const f = useCurrentFrame(); const { fps } = useVideoConfig();
   const best = Math.round(deals[0].total);
   const pop = spring({ frame: f, fps, config: { damping: 9, stiffness: 180 } });
@@ -74,18 +76,18 @@ const Hook: React.FC<{ deals: Deal[]; week: string; city: string }> = ({ deals, 
         fontSize: 54, fontWeight: 800, color: "white", fontFamily: SANS, textAlign: "center",
         letterSpacing: 1, opacity: slam, transform: `translateY(${(1 - slam) * -30}px)`,
         textShadow: "0 6px 30px rgba(0,0,0,0.8)",
-      }}>{n} VOLS PAS CHERS</div>
+      }}>{angle?.line1 || `${n} VOLS PAS CHERS`}</div>
       <div style={{
         fontSize: 60, fontWeight: 800, color: "white", fontFamily: SANS, marginTop: 6,
         opacity: slam, textShadow: "0 6px 30px rgba(0,0,0,0.8)",
-      }}>DEPUIS {city.toUpperCase()}</div>
+      }}>{angle?.line2 || `DEPUIS ${city.toUpperCase()}`}</div>
       <div style={{
         marginTop: 30, fontSize: 90, fontWeight: 900, color: "white", fontFamily: SANS,
         transform: `scale(${0.5 + pop * 0.5})`,
       }}>dès</div>
       <div style={{
-        fontSize: 280, fontWeight: 900, color: "#4ade80", fontFamily: SANS, lineHeight: 0.9,
-        transform: `scale(${0.4 + pop * 0.6})`, textShadow: "0 12px 50px rgba(74,222,128,0.5)",
+        fontSize: 280, fontWeight: 900, color: accent, fontFamily: SANS, lineHeight: 0.9,
+        transform: `scale(${0.4 + pop * 0.6})`, textShadow: `0 12px 50px ${accent}80`,
       }}>{best}€</div>
       <div style={{
         marginTop: 20, fontSize: 46, fontWeight: 800, color: "white", fontFamily: SANS,
@@ -220,7 +222,7 @@ export const Deals: React.FC<Props> = ({ fares, script, timing, photos, captions
       <Sequence from={at(intro)} durationInFrames={frames(intro)}>
         <Backdrop imgs={introImgs} seed={0} durFrames={frames(intro)} />
         <Scrim />
-        <Hook deals={fares.deals} week={fares.weekLabel} city={(fares as any).originCity || "Charleroi"} />
+        <Hook deals={fares.deals} week={fares.weekLabel} city={(fares as any).originCity || "Charleroi"} angle={(fares as any).angle} />
       </Sequence>
 
       {fares.deals.map((deal, i) => {
