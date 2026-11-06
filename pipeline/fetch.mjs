@@ -90,7 +90,7 @@ const ANGLES = [
     filter: (d) => SUN.has(d.country),
     prompt: "Angle : fuir la grisaille belge, destinations ensoleillées. Hook = la pluie/le froid en Belgique vs le soleil pas cher. Ambiance chaleur, plage, terrasse." },
   { key: "weekend", line1: "UN WEEK-END", line2: "AU PRIX D'UN RESTO", accent: "#f472b6",
-    filter: (d) => [4, 5].includes(dow(d.depart)) && nights(d) <= 3,
+    filter: (d) => [4, 5, 6].includes(dow(d.depart)) && nights(d) <= 4,
     prompt: "Angle : escapade de week-end (départ jeudi/vendredi, 2-3 nuits) pour moins cher qu'un resto. Hook = comparaison avec le prix d'un resto/d'une soirée en Belgique." },
   { key: "pepites", line1: `${COUNT} PÉPITES`, line2: "QUE PERSONNE NE CONNAÎT", accent: "#38bdf8",
     filter: (d) => !FAMOUS.has(d.iata),
@@ -102,7 +102,8 @@ if (SHORT) {
   // Angle du jour (forçable via ANGLE=soleil…), avec repli si pas assez d'offres pour ce thème.
   const forced = ANGLES.find((a) => a.key === process.env.ANGLE);
   const order = forced ? [forced] : ANGLES.map((_, k) => ANGLES[(dayIdx + k) % ANGLES.length]);
-  angle = order.find((a) => pool.filter(a.filter).length >= COUNT) || ANGLES[0];
+  // Thème du jour ; s'il n'a pas assez d'offres → « top » (jamais le thème du lendemain, sinon doublon).
+  angle = [order[0], ANGLES[0]].find((a) => pool.filter(a.filter).length >= COUNT) || ANGLES[0];
   const themed = pool.filter(angle.filter);
   // Le moins cher du thème en tête (hook prix), les autres tournent jour après jour.
   const POOL = themed.slice(0, Math.min(12, themed.length));

@@ -50,7 +50,7 @@ async function elevenlabs(text, wav) {
 
 // Gemini TTS : renvoie du PCM L16 24 kHz mono (base64) → WAV via ffmpeg.
 // Gère le 429 (free tier) avec backoff.
-async function gemini(text, wav, tries = 4) {
+async function gemini(text, wav, tries = 6) {
   const model = process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts";
   for (let a = 0; a < tries; a++) {
     const res = await fetch(
@@ -67,17 +67,19 @@ async function gemini(text, wav, tries = 4) {
         }),
       }
     );
-    if (res.status === 429) { const w = 8000 * (a + 1); console.log(`  429, pause ${w / 1000}s…`); await sleep(w); continue; }
+    if (res.status === 429 || res.status >= 500) { const w = 8000 * (a + 1); console.log(`  HTTP ${res.status}, pause ${w / 1000}s…`); await sleep(w); continue; }
     if (!res.ok) throw new Error(`Gemini TTS HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const j = await res.json();
-    const d = j.candidates[0].content.parts[0].inlineData.data;
+    // Le TTS renvoie parfois un candidat SANS audio (finishReason OTHER, bug intermittent) → on réessaie.
+    const d = j.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData.data;
+    if (!d) { const w = 5000 * (a + 1); console.log(`  réponse sans audio (${j.candidates?.[0]?.finishReason || "?"}), nouvel essai dans ${w / 1000}s…`); await sleep(w); continue; }
     const pcm = wav.replace(/\.wav$/, ".pcm");
     writeFileSync(pcm, Buffer.from(d, "base64"));
     execFileSync("ffmpeg", ["-y", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", pcm,
       "-ar", "44100", "-ac", "2", wav], { stdio: "ignore" });
     return;
   }
-  throw new Error("Gemini TTS: 429 persistant");
+  throw new Error("Gemini TTS: échec après plusieurs essais");
 }
 
 function sayVoice(text, wav) {
