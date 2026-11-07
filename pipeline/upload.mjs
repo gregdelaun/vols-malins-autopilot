@@ -38,6 +38,11 @@ const tags = [
   "vols pas chers", "bons plans Belgique", "voyage pas cher", "Ryanair",
   "bons plans voyage", "vol depuis la Belgique", "weekend pas cher",
 ];
+// Tag du thème du Short (lu par le bilan hebdo pour comparer les thèmes)
+try {
+  const k = JSON.parse(readFileSync(join(ROOT, "data", "fares.json"), "utf8")).angle?.key;
+  if (k) tags.push(`theme-${k}`);
+} catch { /* pas de thème */ }
 
 console.log(`Upload "${script.title}" (${PRIVACY})…`);
 const res = await yt.videos.insert({

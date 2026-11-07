@@ -1,0 +1,34 @@
+name: Bilan hebdo (YouTube + Telegram)
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"   # lundi 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Bilan
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: mkdir -p out && node pipeline/weekly.mjs
+      - name: Publie en issue (→ mail)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const body = fs.readFileSync("out/weekly.md", "utf8");
+            const day = new Date().toISOString().slice(0, 10);
+            await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo,
+              title: `📊 Bilan hebdo VolsMalins — ${day}`, body });
