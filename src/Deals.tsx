@@ -156,21 +156,22 @@ const Outro: React.FC<{ text: string }> = ({ text }) => {
   const s = spring({ frame: f, fps, config: { damping: 14 } });
   const pulse = 1 + 0.06 * Math.sin((f / fps) * 6);
   return (
-    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: 90 }}>
-      <div style={{ fontSize: 140, transform: `scale(${s})` }}>🔔</div>
+    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: 80 }}>
+      <div style={{ fontSize: 130, transform: `scale(${s})` }}>💬</div>
       <div style={{
-        fontSize: 64, color: "white", textAlign: "center", marginTop: 36, fontFamily: SANS,
-        lineHeight: 1.15, fontWeight: 900, opacity: s, textShadow: "0 6px 30px rgba(0,0,0,0.6)",
-      }}>ABONNE-TOI</div>
-      <div style={{
-        fontSize: 42, color: "#e2e8f0", textAlign: "center", marginTop: 20, fontFamily: SANS,
-        lineHeight: 1.3, fontWeight: 600, opacity: s, maxWidth: 820,
+        fontSize: 56, color: "white", textAlign: "center", marginTop: 28, fontFamily: SANS,
+        lineHeight: 1.2, fontWeight: 800, opacity: s, maxWidth: 900, textShadow: "0 6px 30px rgba(0,0,0,0.7)",
       }}>{text}</div>
+      {/* Les liens ne sont PAS cliquables dans la description d'un Short → on renvoie vers la chaîne */}
       <div style={{
-        marginTop: 50, transform: `scale(${pulse})`, background: "#ef4444",
-        color: "white", fontSize: 58, fontWeight: 900, fontFamily: SANS,
-        padding: "32px 72px", borderRadius: 60, boxShadow: "0 16px 50px rgba(239,68,68,0.5)",
-      }}>S'ABONNER</div>
+        marginTop: 46, transform: `scale(${pulse})`, background: "#ef4444",
+        color: "white", fontSize: 54, fontWeight: 900, fontFamily: SANS,
+        padding: "28px 60px", borderRadius: 60, boxShadow: "0 16px 50px rgba(239,68,68,0.5)",
+      }}>🔗 LIEN SUR LA CHAÎNE</div>
+      <div style={{
+        marginTop: 26, fontSize: 46, color: "#fde68a", fontFamily: SANS, fontWeight: 800,
+        opacity: s, textShadow: "0 4px 20px rgba(0,0,0,0.8)",
+      }}>volsmalins.be/go</div>
     </AbsoluteFill>
   );
 };

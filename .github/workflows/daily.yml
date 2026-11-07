@@ -17,7 +17,11 @@ on:
         required: false
         default: "true"
       angle:
-        description: "Forcer un angle (top, soleil, weekend, pepites). Vide = rotation du jour."
+        description: "Forcer un angle (top, soleil, weekend, pepites, alerte). Vide = rotation du jour."
+        required: false
+        default: ""
+      alert_date:
+        description: "Test : simuler les alertes prix de cette date (AAAA-MM-JJ). Vide = aujourd'hui."
         required: false
         default: ""
 
@@ -66,6 +70,7 @@ jobs:
           ORIGIN_IATA: ${{ matrix.airport }}
           SHORT: "1"   # format YouTube Short : 3 destinations, ~30-40s, vertical
           ANGLE: ${{ github.event.inputs.angle }}   # vide = angle tournant du jour
+          ALERT_DATE: ${{ github.event.inputs.alert_date }}   # test uniquement
           SITE_TELEGRAM: ${{ vars.SITE_TELEGRAM }}   # lien canal Telegram (CTA description)
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}

@@ -34,7 +34,7 @@ const flightLines = fares.deals.map((d, i) =>
 //     avant "…plus" sur YouTube) → maximise le taux de clic affilié. ---
 const best = fares.deals[0];
 const front =
-`👉 RÉSERVE CES VOLS (prix en direct) — liens cliquables plus bas ⬇️\n` +
+`🔗 Tous les liens (cliquables) : volsmalins.be/go — aussi en haut de la chaîne\n` +
 `✈️ Top du moment : ${best.city} dès ${Math.round(best.total)}€ aller-retour 👉 ${flightLink(best)}\n` +
 `📣 Bons plans en avant-première sur Telegram 👉 ${TELEGRAM}\n` +
 `━━━━━━━━━━━━━━━\n\n`;
@@ -50,7 +50,7 @@ const block =
 
 // Repart d'une description propre (retire un éventuel front/bloc déjà injecté si relancé)
 let base = script.description
-  .replace(/^👉 RÉSERVE CES VOLS[\s\S]*?━━━━━━━━━━━━━━━\n\n/, "")  // ancien front-load
+  .replace(/^(👉 RÉSERVE CES VOLS|🔗 Tous les liens)[\s\S]*?━━━━━━━━━━━━━━━\n\n/, "")  // ancien front-load
   .split("\n\n━━━━━━━━━━━━━━━\n🏨")[0]                              // ancien bloc liens
   .trim();
 

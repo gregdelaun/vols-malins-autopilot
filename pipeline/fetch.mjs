@@ -97,8 +97,50 @@ const ANGLES = [
     prompt: "Angle : destinations méconnues, hors des sentiers battus, sans les foules. Hook = curiosité (« tu ne connais sûrement pas… »)." },
 ];
 
+// ALERTE : si le site (vols-seo) a détecté AUJOURD'HUI une vraie baisse de prix sur une route
+// depuis Charleroi, le Short du jour devient une alerte (urgence = partage). Données publiques
+// du repo vols-seo (alerts_sent.json + price_history.json).
+async function alertAngle() {
+  if (process.env.ANGLE && process.env.ANGLE !== "alerte") return null;
+  const RAW = "https://raw.githubusercontent.com/gregdelaun/vols-seo/main/data";
+  try {
+    const [sent, hist, cat, bl] = await Promise.all(["alerts_sent.json", "price_history.json", "catalog.json", "blurbs.json"]
+      .map((f) => fetch(`${RAW}/${f}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+    if (!sent || !hist || !cat) return null;
+    const today = process.env.ALERT_DATE || fmt(TODAY); // ALERT_DATE = test
+    const routes = new Map((cat.routes || []).map((r) => [`${r.origin}-${r.dest}`, r]));
+    const cands = Object.entries(sent)
+      .filter(([k, v]) => k.startsWith(`${ORIGIN}-`) && v.date === today)
+      .map(([k]) => {
+        const r = routes.get(k);
+        if (!r || !r.roundTrip || r.priceFrom == null || !r.departDate || !r.returnDate) return null;
+        // même méthode de prix que l'alerte / la page du site (cohérent avec l'historique)
+        const pts = Object.entries(hist.routes?.[k] || {}).sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v);
+        const prev = pts.slice(0, -1);
+        if (prev.length < 2) return null;
+        const avg = prev.reduce((a, b) => a + b, 0) / prev.length;
+        const live = {
+          city: bl?.[r.dest]?.cityFr || r.destCity, country: bl?.[r.dest]?.countryFr || r.country, iata: r.dest,
+          priceOut: null, priceIn: null, total: Math.round(r.priceFrom * 100) / 100,
+          depart: r.departDate, retour: r.returnDate,
+        };
+        return { live, avg, pct: (avg - live.total) / avg };
+      })
+      .filter((c) => c && c.pct >= 0.15)
+      .sort((a, b) => b.pct - a.pct);
+    return cands[0] || null;
+  } catch { return null; }
+}
+
 let top, angle = null;
-if (SHORT) {
+const alert = SHORT ? await alertAngle() : null;
+if (alert) {
+  const { live, avg, pct } = alert;
+  angle = { key: "alerte", line1: "🚨 ALERTE PRIX", line2: `${live.city.toUpperCase()} EN CHUTE`, accent: "#f87171",
+    prompt: `Angle : ALERTE BAISSE DE PRIX. ${live.city} (${live.country}) vient de chuter à ${Math.round(live.total)} euros aller-retour au lieu d'environ ${Math.round(avg)} euros ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = l'urgence, cite la chute de prix (« ça ne va pas durer »). Les 2 autres destinations sont des bonus en fin de liste. Titre : commence par 🚨 et cite ${live.city} et le prix.` };
+  // l'alerte en tête (pas de re-tri), puis les 2 moins chères autres destinations
+  top = [live, ...pool.filter((d) => d.iata !== live.iata).slice(0, COUNT - 1)];
+} else if (SHORT) {
   // Angle du jour (forçable via ANGLE=soleil…), avec repli si pas assez d'offres pour ce thème.
   const forced = ANGLES.find((a) => a.key === process.env.ANGLE);
   const order = forced ? [forced] : ANGLES.map((_, k) => ANGLES[(dayIdx + k) % ANGLES.length]);

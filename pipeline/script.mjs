@@ -43,7 +43,7 @@ ${ANGLE_TXT}
 Rends un JSON STRICT, sans texte autour, avec :
 - "intro": un HOOK de max 12 mots qui scotche dans les 3 premières secondes, dans l'esprit de l'ANGLE ci-dessus, et qui cite le prix le plus bas.
 - "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = UNE seule phrase très courte (max 14 mots) avec la ville + le prix, ton punchy. Pas de dates (trop long à l'oral).
-- "outro": UNE phrase courte (max 15 mots) : rejoins le canal Telegram pour les bons plans en avant-première + abonne-toi. Ex: "Rejoins le Telegram en description pour les deals en avant-première, et abonne-toi !"
+- "outro": 2 phrases très courtes (max 20 mots au total) : (a) une QUESTION qui pousse à répondre en commentaire (ex: "Tu choisis laquelle, 1, 2 ou 3 ? Dis-le en commentaire !") ; (b) "Les liens sont sur la chaîne, abonne-toi pour les alertes !". Ne dis JAMAIS "en description" (les liens n'y sont pas cliquables sur les Shorts).
 - "title": titre YouTube Short < 70 caractères, un emoji, contenant le mot "Charleroi", se terminant par " #Shorts". Le titre doit coller à l'ANGLE du jour et être formulé de façon originale : INTERDIT de commencer par "Vols Charleroi dès" (formule déjà trop utilisée sur la chaîne). Varie la structure : question, défi, comparaison, curiosité. Ex selon l'angle : "Marre de la pluie ? Soleil à 33€ depuis Charleroi ☀️ #Shorts", "Un week-end moins cher qu'un resto (Charleroi) 🍝 #Shorts", "3 villes que personne ne connaît, dès Charleroi 🤫 #Shorts".
 - "description": courte (3-4 lignes), la liste numérotée des ${fares.deals.length} villes+prix, un mini-disclaimer prix, et ces hashtags à la fin : #Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers.
 Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
@@ -84,19 +84,23 @@ function template() {
   }));
   const best = fares.deals[0];
   if (SHORT) {
+    const P = (x) => Math.round(x.total);
     return {
+      items: fares.deals.map((x) => ({ city: x.city, line: `${x.city} : ${P(x)} euros aller-retour !` })),
+      intro: fares.angle?.key === "alerte"
+        ? `Alerte ! ${best.city} vient de chuter à ${P(best)} euros aller-retour depuis Charleroi !`
+        : `${P(best)} euros l'aller-retour depuis Charleroi, sérieux ?!`,
       title: ({
         soleil: `Marre de la pluie ? Soleil à ${Math.round(best.total)}€ depuis Charleroi ☀️ #Shorts`,
         weekend: `Un week-end moins cher qu'un resto, depuis Charleroi 🍝 #Shorts`,
         pepites: `${fares.deals.length} pépites dès Charleroi que personne ne connaît 🤫 #Shorts`,
+        alerte: `🚨 ${best.city} à ${Math.round(best.total)}€ depuis Charleroi : ça ne durera pas #Shorts`,
       })[fares.angle?.key] || `${Math.round(best.total)}€ l'aller-retour depuis Charleroi ?! ✈️ #Shorts`,
       description:
         `${fares.deals.length} vols aller-retour pas chers depuis Bruxelles-Charleroi, prix du jour.\n\n` +
         fares.deals.map((x, i) => `${i + 1}. ${x.city} — ${Math.round(x.total)}€`).join("\n") +
         `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers`,
-      intro: `Un aller-retour depuis Charleroi à ${Math.round(best.total)} euros, c'est possible !`,
-      items,
-      outro: `Rejoins le canal Telegram en description pour les deals en avant-première, et abonne-toi !`,
+      outro: `Tu choisis laquelle, 1, 2 ou 3 ? Dis-le en commentaire ! Les liens sont sur la chaîne, abonne-toi pour les alertes !`,
     };
   }
   return {
@@ -155,8 +159,11 @@ async function withClaude() {
 
 let out;
 if (process.env.GEMINI_API_KEY) {
-  try { out = await withGemini(); console.log("Script via Gemini ✓"); }
-  catch (e) { console.warn("Gemini KO:", e.message); }
+  // JSON parfois mal formé / réponse vide → jusqu'à 3 essais avant le template
+  for (let a = 1; a <= 3 && !out; a++) {
+    try { out = await withGemini(); console.log(`Script via Gemini ✓${a > 1 ? ` (essai ${a})` : ""}`); }
+    catch (e) { console.warn(`Gemini KO (essai ${a}/3):`, e.message); }
+  }
 }
 if (!out && process.env.ANTHROPIC_API_KEY) {
   try { out = await withClaude(); console.log("Script via Claude ✓"); }
