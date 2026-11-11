@@ -41,9 +41,9 @@ ${DEALS_TXT}
 ${ANGLE_TXT}
 
 Rends un JSON STRICT, sans texte autour, avec :
-- "intro": un HOOK de max 9 mots qui scotche dans les 3 premières secondes, dans l'esprit de l'ANGLE ci-dessus, et qui cite le prix le plus bas.
+- "intro": un HOOK de max 9 mots, qui ne cite AUCUN nom de ville (la 1re ville est révélée juste après sur sa propre carte : la nommer dans le hook ferait doublon) qui scotche dans les 3 premières secondes, dans l'esprit de l'ANGLE ci-dessus, et qui cite le prix le plus bas.
 - "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = UNE phrase ultra-courte (max 7 mots) avec la ville + le prix, ton punchy (ex: "Bologne, 35 euros aller-retour !"). Pas de dates (trop long à l'oral).
-- "outro": max 12 mots au total : une QUESTION qui pousse à commenter + le lien sur la chaîne (ex: "1, 2 ou 3 ? Dis-le en commentaire, lien sur la chaîne !"). Ne dis JAMAIS "en description" (les liens n'y sont pas cliquables sur les Shorts).
+- "outro": max 7 mots : une QUESTION + le lien (ex: "Tu prends lequel ? Lien sur la chaîne !"). Ne dis JAMAIS "en description" (les liens n'y sont pas cliquables sur les Shorts).
 - "title": titre YouTube Short < 70 caractères, un emoji, contenant le mot "Charleroi", OBLIGATOIREMENT le nom de la 1re destination (${fares.deals[0].city}) et son prix (${Math.round(fares.deals[0].total)}€) — nos Shorts avec « ville + prix » dans le titre font le plus de vues —, se terminant par " #Shorts". Le titre doit coller à l'ANGLE du jour et être formulé de façon originale : INTERDIT de commencer par "Vols Charleroi dès" (formule déjà trop utilisée sur la chaîne). Varie la structure : question, défi, comparaison, curiosité. Ex selon l'angle : "Marre de la pluie ? Soleil à 33€ depuis Charleroi ☀️ #Shorts", "Un week-end moins cher qu'un resto (Charleroi) 🍝 #Shorts", "3 villes que personne ne connaît, dès Charleroi 🤫 #Shorts".
 - "description": courte (3-4 lignes), la liste numérotée des ${fares.deals.length} villes+prix, un mini-disclaimer prix, et ces hashtags à la fin : #Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers.
 Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
@@ -68,6 +68,8 @@ function validate(parsed) {
   if (parsed.title && !/charleroi/i.test(parsed.title)) {
     parsed.title = `${parsed.title} — depuis Charleroi`.slice(0, 95);
   }
+  // anti-doublon : le hook ne doit pas nommer la 1re ville (elle a sa carte juste après)
+  if (SHORT && parsed.intro && parsed.intro.toLowerCase().includes(fares.deals[0].city.toLowerCase())) parsed.intro = template().intro;
   // ville + prix du 1er deal dans le titre (meilleur CTR constaté) — sinon titre template
   if (SHORT && parsed.title && !(parsed.title.toLowerCase().includes(fares.deals[0].city.toLowerCase()) && parsed.title.includes(String(Math.round(fares.deals[0].total))))) parsed.title = template().title;
   // anti-répétition : la formule "Vols Charleroi dès…" est bannie en mode Short
@@ -90,9 +92,9 @@ function template() {
     return {
       items: fares.deals.map((x) => ({ city: x.city, line: `${x.city} : ${P(x)} euros aller-retour !` })),
       intro: fares.angle?.key === "alerte"
-        ? `Alerte ! ${best.city} vient de chuter à ${P(best)} euros aller-retour depuis Charleroi !`
+        ? `Alerte ! Ce vol depuis Charleroi vient de chuter !`
         : fares.angle?.key === "baisse"
-        ? `Le prix de ${best.city} baisse : ${P(best)} euros aller-retour depuis Charleroi !`
+        ? `Ce vol depuis Charleroi vient de baisser !`
         : `${P(best)} euros l'aller-retour depuis Charleroi, sérieux ?!`,
       title: ({
         soleil: `☀️ ${best.city} à ${Math.round(best.total)}€ depuis Charleroi : bye bye la pluie #Shorts`,
@@ -105,7 +107,7 @@ function template() {
         `${fares.deals.length} vols aller-retour pas chers depuis Bruxelles-Charleroi, prix du jour.\n\n` +
         fares.deals.map((x, i) => `${i + 1}. ${x.city} — ${Math.round(x.total)}€`).join("\n") +
         `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers`,
-      outro: `1, 2 ou 3 ? Dis-le en commentaire, lien sur la chaîne !`,
+      outro: `Tu prends lequel ? Lien sur la chaîne !`,
     };
   }
   return {

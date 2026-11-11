@@ -160,10 +160,10 @@ const alert = SHORT ? await alertAngle() : null;
 if (alert) {
   const { live, avg, pct, kind } = alert;
   angle = kind === "baisse"
-    ? { key: "baisse", line1: "📉 PRIX EN BAISSE", line2: `${live.city.toUpperCase()} −${Math.round(pct * 100)} %`, accent: "#fb923c",
-        prompt: `Angle : PRIX EN BAISSE. ${live.city} (${live.country}) est descendu à ${Math.round(live.total)} euros aller-retour, contre environ ${Math.round(avg)} euros en moyenne ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = la baisse de prix, ton « bon moment pour réserver ». Les 2 autres destinations sont des bonus. Titre : commence par 📉 et cite ${live.city} et le prix.` }
-    : { key: "alerte", line1: "🚨 ALERTE PRIX", line2: `${live.city.toUpperCase()} EN CHUTE`, accent: "#f87171",
-    prompt: `Angle : ALERTE BAISSE DE PRIX. ${live.city} (${live.country}) vient de chuter à ${Math.round(live.total)} euros aller-retour au lieu d'environ ${Math.round(avg)} euros ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = l'urgence, cite la chute de prix (« ça ne va pas durer »). Les 2 autres destinations sont des bonus en fin de liste. Titre : commence par 🚨 et cite ${live.city} et le prix.` };
+    ? { key: "baisse", line1: "📉 PRIX EN BAISSE", line2: `−${Math.round(pct * 100)} % SUR CE VOL`, accent: "#fb923c",
+        prompt: `Angle : PRIX EN BAISSE. ${live.city} (${live.country}) est descendu à ${Math.round(live.total)} euros aller-retour, contre environ ${Math.round(avg)} euros en moyenne ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = la baisse de prix SANS nommer la ville (suspense : la ville est révélée juste après, ex « Ce vol depuis Charleroi vient de baisser de 17 pour cent ! »). Les 2 autres destinations sont des bonus. Titre : commence par 📉 et cite ${live.city} et le prix.` }
+    : { key: "alerte", line1: "🚨 ALERTE PRIX", line2: `−${Math.round(pct * 100)} % : ÇA CHUTE`, accent: "#f87171",
+    prompt: `Angle : ALERTE BAISSE DE PRIX. ${live.city} (${live.country}) vient de chuter à ${Math.round(live.total)} euros aller-retour au lieu d'environ ${Math.round(avg)} euros ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = l'urgence SANS nommer la ville (suspense : elle est révélée juste après, ex « Alerte : ce vol depuis Charleroi vient de chuter ! »). Les 2 autres destinations sont des bonus en fin de liste. Titre : commence par 🚨 et cite ${live.city} et le prix.` };
   // l'alerte en tête (pas de re-tri), puis les 2 moins chères autres destinations
   top = [live, ...pool.filter((d) => d.iata !== live.iata).slice(0, COUNT - 1)];
 } else if (SHORT) {
