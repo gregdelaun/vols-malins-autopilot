@@ -118,6 +118,7 @@ jobs:
           # public par défaut : la vidéo hebdo doit être visible pour générer des vues
           # (sinon elle dort en privé). Surchargeable via repo variable YT_PRIVACY.
           YT_PRIVACY: ${{ vars.YT_PRIVACY || 'public' }}
+          SKIP_IF_TODAY: ${{ github.event_name == 'schedule' && '1' || '' }}
         run: node pipeline/upload.mjs
 
       - name: Alerte mail si échec

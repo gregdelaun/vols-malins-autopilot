@@ -33,6 +33,18 @@ function oauthClient() {
 if (!existsSync(VIDEO)) { console.error("out/video.mp4 introuvable — lance le rendu d'abord."); process.exit(1); }
 
 const yt = google.youtube({ version: "v3", auth: oauthClient() });
+
+// Anti-doublon : un run programmé ne republie pas si un Short est déjà sorti aujourd'hui
+// (ex. lancé à la main plus tôt). SKIP_IF_TODAY=1 posé par le workflow sur les runs « schedule ».
+if (process.env.SKIP_IF_TODAY === "1") {
+  const ch = await yt.channels.list({ part: "contentDetails", mine: true });
+  const up = ch.data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  const last = up && (await yt.playlistItems.list({ part: "contentDetails", playlistId: up, maxResults: 1 })).data.items?.[0];
+  const when = last?.contentDetails?.videoPublishedAt;
+  if (when && when.slice(0, 10) === new Date().toISOString().slice(0, 10)) {
+    console.log(`Short déjà publié aujourd'hui (${when}) → pas de doublon.`); process.exit(0);
+  }
+}
 const tags = [
   "Charleroi", "aéroport Charleroi", "Brussels South Charleroi", "Belgique",
   "vols pas chers", "bons plans Belgique", "voyage pas cher", "Ryanair",
