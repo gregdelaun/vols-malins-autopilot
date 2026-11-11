@@ -34,17 +34,17 @@ IMPORTANT (prix) : donne TOUJOURS les prix ARRONDIS à l'euro, SANS centimes ni 
 
 const ANGLE_TXT = fares.angle?.prompt ? `ANGLE DU JOUR (respecte-le dans le hook, les phrases et le titre) — ${fares.angle.prompt}` : "";
 
-const PROMPT_SHORT = `Tu es le scénariste d'un YouTube SHORT francophone (public belge) sur les bons plans vols. Format vertical ultra-court (~30 secondes), rythme rapide, zéro temps mort.
+const PROMPT_SHORT = `Tu es le scénariste d'un YouTube SHORT francophone (public belge) sur les bons plans vols. Format vertical ULTRA-court (~15 secondes au total), rythme très rapide, zéro temps mort : nos stats montrent que les gens décrochent après 10 secondes, chaque mot compte.
 Voici les ${fares.deals.length} offres réelles du jour (départ ${fares.originName}) :
 ${DEALS_TXT}
 
 ${ANGLE_TXT}
 
 Rends un JSON STRICT, sans texte autour, avec :
-- "intro": un HOOK de max 12 mots qui scotche dans les 3 premières secondes, dans l'esprit de l'ANGLE ci-dessus, et qui cite le prix le plus bas.
-- "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = UNE seule phrase très courte (max 14 mots) avec la ville + le prix, ton punchy. Pas de dates (trop long à l'oral).
-- "outro": 2 phrases très courtes (max 20 mots au total) : (a) une QUESTION qui pousse à répondre en commentaire (ex: "Tu choisis laquelle, 1, 2 ou 3 ? Dis-le en commentaire !") ; (b) "Les liens sont sur la chaîne, abonne-toi pour les alertes !". Ne dis JAMAIS "en description" (les liens n'y sont pas cliquables sur les Shorts).
-- "title": titre YouTube Short < 70 caractères, un emoji, contenant le mot "Charleroi", se terminant par " #Shorts". Le titre doit coller à l'ANGLE du jour et être formulé de façon originale : INTERDIT de commencer par "Vols Charleroi dès" (formule déjà trop utilisée sur la chaîne). Varie la structure : question, défi, comparaison, curiosité. Ex selon l'angle : "Marre de la pluie ? Soleil à 33€ depuis Charleroi ☀️ #Shorts", "Un week-end moins cher qu'un resto (Charleroi) 🍝 #Shorts", "3 villes que personne ne connaît, dès Charleroi 🤫 #Shorts".
+- "intro": un HOOK de max 9 mots qui scotche dans les 3 premières secondes, dans l'esprit de l'ANGLE ci-dessus, et qui cite le prix le plus bas.
+- "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = UNE phrase ultra-courte (max 7 mots) avec la ville + le prix, ton punchy (ex: "Bologne, 35 euros aller-retour !"). Pas de dates (trop long à l'oral).
+- "outro": max 12 mots au total : une QUESTION qui pousse à commenter + le lien sur la chaîne (ex: "1, 2 ou 3 ? Dis-le en commentaire, lien sur la chaîne !"). Ne dis JAMAIS "en description" (les liens n'y sont pas cliquables sur les Shorts).
+- "title": titre YouTube Short < 70 caractères, un emoji, contenant le mot "Charleroi", OBLIGATOIREMENT le nom de la 1re destination (${fares.deals[0].city}) et son prix (${Math.round(fares.deals[0].total)}€) — nos Shorts avec « ville + prix » dans le titre font le plus de vues —, se terminant par " #Shorts". Le titre doit coller à l'ANGLE du jour et être formulé de façon originale : INTERDIT de commencer par "Vols Charleroi dès" (formule déjà trop utilisée sur la chaîne). Varie la structure : question, défi, comparaison, curiosité. Ex selon l'angle : "Marre de la pluie ? Soleil à 33€ depuis Charleroi ☀️ #Shorts", "Un week-end moins cher qu'un resto (Charleroi) 🍝 #Shorts", "3 villes que personne ne connaît, dès Charleroi 🤫 #Shorts".
 - "description": courte (3-4 lignes), la liste numérotée des ${fares.deals.length} villes+prix, un mini-disclaimer prix, et ces hashtags à la fin : #Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers.
 Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
 IMPORTANT (texte lu à voix haute) : écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R". Reste BREF : chaque phrase doit se dire en quelques secondes.
@@ -68,6 +68,8 @@ function validate(parsed) {
   if (parsed.title && !/charleroi/i.test(parsed.title)) {
     parsed.title = `${parsed.title} — depuis Charleroi`.slice(0, 95);
   }
+  // ville + prix du 1er deal dans le titre (meilleur CTR constaté) — sinon titre template
+  if (SHORT && parsed.title && !(parsed.title.toLowerCase().includes(fares.deals[0].city.toLowerCase()) && parsed.title.includes(String(Math.round(fares.deals[0].total))))) parsed.title = template().title;
   // anti-répétition : la formule "Vols Charleroi dès…" est bannie en mode Short
   if (SHORT && parsed.title && /^\s*vols?\s+(depuis\s+)?charleroi\s+dès/i.test(parsed.title)) parsed.title = template().title;
   // garde-fou Short : "#Shorts" dans le titre (classification YouTube)
@@ -89,18 +91,21 @@ function template() {
       items: fares.deals.map((x) => ({ city: x.city, line: `${x.city} : ${P(x)} euros aller-retour !` })),
       intro: fares.angle?.key === "alerte"
         ? `Alerte ! ${best.city} vient de chuter à ${P(best)} euros aller-retour depuis Charleroi !`
+        : fares.angle?.key === "baisse"
+        ? `Le prix de ${best.city} baisse : ${P(best)} euros aller-retour depuis Charleroi !`
         : `${P(best)} euros l'aller-retour depuis Charleroi, sérieux ?!`,
       title: ({
-        soleil: `Marre de la pluie ? Soleil à ${Math.round(best.total)}€ depuis Charleroi ☀️ #Shorts`,
-        weekend: `Un week-end moins cher qu'un resto, depuis Charleroi 🍝 #Shorts`,
-        pepites: `${fares.deals.length} pépites dès Charleroi que personne ne connaît 🤫 #Shorts`,
+        soleil: `☀️ ${best.city} à ${Math.round(best.total)}€ depuis Charleroi : bye bye la pluie #Shorts`,
+        weekend: `${best.city} à ${Math.round(best.total)}€ depuis Charleroi : le week-end moins cher qu'un resto 🍝 #Shorts`,
+        pepites: `${best.city} à ${Math.round(best.total)}€ depuis Charleroi : la pépite que personne ne connaît 🤫 #Shorts`,
+        baisse: `📉 ${best.city} à ${Math.round(best.total)}€ depuis Charleroi : le prix baisse #Shorts`,
         alerte: `🚨 ${best.city} à ${Math.round(best.total)}€ depuis Charleroi : ça ne durera pas #Shorts`,
-      })[fares.angle?.key] || `${Math.round(best.total)}€ l'aller-retour depuis Charleroi ?! ✈️ #Shorts`,
+      })[fares.angle?.key] || `${best.city} à ${Math.round(best.total)}€ l'aller-retour depuis Charleroi ?! ✈️ #Shorts`,
       description:
         `${fares.deals.length} vols aller-retour pas chers depuis Bruxelles-Charleroi, prix du jour.\n\n` +
         fares.deals.map((x, i) => `${i + 1}. ${x.city} — ${Math.round(x.total)}€`).join("\n") +
         `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers`,
-      outro: `Tu choisis laquelle, 1, 2 ou 3 ? Dis-le en commentaire ! Les liens sont sur la chaîne, abonne-toi pour les alertes !`,
+      outro: `1, 2 ou 3 ? Dis-le en commentaire, lien sur la chaîne !`,
     };
   }
   return {

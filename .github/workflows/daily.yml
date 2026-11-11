@@ -5,7 +5,7 @@ on:
     # Tous les jours 16:00 UTC (= 17h/18h Bruxelles). Format Short : chaque jour
     # met en avant un TRIO de destinations DIFFÉRENT (rotation dans fetch.mjs) →
     # contenu unique quotidien, pas de duplication/bruit sur la chaîne.
-    - cron: "0 16 * * *"
+    - cron: "41 12 * * *"   # minute impaire = moins de retard GitHub ; vise ~16-19h Bruxelles
   workflow_dispatch:
     inputs:
       airports:
@@ -49,7 +49,7 @@ jobs:
   build-and-upload:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 160
     strategy:
       max-parallel: 1          # séquentiel = uploads étalés dans le temps (anti-spam)
       fail-fast: false
@@ -64,6 +64,17 @@ jobs:
 
       - name: Install npm
         run: npm ci
+
+      - name: Attend les prix du jour du site (alertes / baisses)
+        if: github.event_name == 'schedule'
+        run: |
+          # Le Short s'appuie sur l'historique de prix de vols-seo : on attend (max 2 h) qu'il contienne aujourd'hui.
+          T=$(date -u +%F)
+          for i in $(seq 1 24); do
+            if curl -fsS https://raw.githubusercontent.com/gregdelaun/vols-seo/main/data/price_history.json | grep -q "\"$T\""; then echo "Prix du $T dispo"; exit 0; fi
+            echo "Prix du $T pas encore là ($i/24), attente 5 min…"; sleep 300
+          done
+          echo "Pas de prix du jour : on continue sans alerte."
 
       - name: Pipeline (${{ matrix.airport }})
         env:

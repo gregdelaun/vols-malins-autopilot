@@ -128,15 +128,41 @@ async function alertAngle() {
       })
       .filter((c) => c && c.pct >= 0.15)
       .sort((a, b) => b.pct - a.pct);
-    return cands[0] || null;
+    if (cands[0]) return { ...cands[0], kind: "alerte" };
+    // Pas d'alerte Telegram aujourd'hui → plus grosse VRAIE baisse du jour (≥10 % et ≥4 € sous
+    // la moyenne des jours précédents, prix du jour relevé). Les Shorts « prix qui chute » font
+    // les meilleures vues : on en sort dès qu'une baisse réelle existe.
+    if (process.env.ANGLE === "alerte") return null;
+    const drops = [];
+    for (const [k, series] of Object.entries(hist.routes || {})) {
+      if (!k.startsWith(`${ORIGIN}-`)) continue;
+      const pts = Object.entries(series).sort(([a], [b]) => a.localeCompare(b));
+      if (pts.length < 3 || pts.at(-1)[0] !== today) continue;
+      const r = routes.get(k);
+      if (!r || !r.roundTrip || r.priceFrom == null || !r.departDate || !r.returnDate) continue;
+      const prev = pts.slice(0, -1).map(([, v]) => v);
+      const avg = prev.reduce((a, b) => a + b, 0) / prev.length;
+      const now = pts.at(-1)[1];
+      if (avg - now < 4 || (avg - now) / avg < 0.10 || Math.abs(now - r.priceFrom) > 1) continue;
+      drops.push({ live: {
+        city: bl?.[r.dest]?.cityFr || r.destCity, country: bl?.[r.dest]?.countryFr || r.country, iata: r.dest,
+        priceOut: null, priceIn: null, total: Math.round(r.priceFrom * 100) / 100,
+        depart: r.departDate, retour: r.returnDate,
+      }, avg, pct: (avg - now) / avg, kind: "baisse" });
+    }
+    drops.sort((a, b) => b.pct - a.pct);
+    return drops[0] || null;
   } catch { return null; }
 }
 
 let top, angle = null;
 const alert = SHORT ? await alertAngle() : null;
 if (alert) {
-  const { live, avg, pct } = alert;
-  angle = { key: "alerte", line1: "🚨 ALERTE PRIX", line2: `${live.city.toUpperCase()} EN CHUTE`, accent: "#f87171",
+  const { live, avg, pct, kind } = alert;
+  angle = kind === "baisse"
+    ? { key: "baisse", line1: "📉 PRIX EN BAISSE", line2: `${live.city.toUpperCase()} −${Math.round(pct * 100)} %`, accent: "#fb923c",
+        prompt: `Angle : PRIX EN BAISSE. ${live.city} (${live.country}) est descendu à ${Math.round(live.total)} euros aller-retour, contre environ ${Math.round(avg)} euros en moyenne ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = la baisse de prix, ton « bon moment pour réserver ». Les 2 autres destinations sont des bonus. Titre : commence par 📉 et cite ${live.city} et le prix.` }
+    : { key: "alerte", line1: "🚨 ALERTE PRIX", line2: `${live.city.toUpperCase()} EN CHUTE`, accent: "#f87171",
     prompt: `Angle : ALERTE BAISSE DE PRIX. ${live.city} (${live.country}) vient de chuter à ${Math.round(live.total)} euros aller-retour au lieu d'environ ${Math.round(avg)} euros ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = l'urgence, cite la chute de prix (« ça ne va pas durer »). Les 2 autres destinations sont des bonus en fin de liste. Titre : commence par 🚨 et cite ${live.city} et le prix.` };
   // l'alerte en tête (pas de re-tri), puis les 2 moins chères autres destinations
   top = [live, ...pool.filter((d) => d.iata !== live.iata).slice(0, COUNT - 1)];

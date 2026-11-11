@@ -20,6 +20,7 @@ const segments = [
 
 const FR_VOICE = "Thomas"; // voix macOS fr_FR
 const EL_VOICE = process.env.ELEVENLABS_VOICE_ID || "";
+const TEMPO = process.env.TTS_TEMPO || "1.1"; // 1.1 = +10 % de débit
 const GEMINI_VOICE = process.env.GEMINI_TTS_VOICE || "Kore"; // ton enthousiaste
 const STYLE = "Lis comme un youtubeur voyage, ton dynamique, enthousiaste et naturel, débit vif : ";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,8 +76,11 @@ async function gemini(text, wav, tries = 6) {
     if (!d) { const w = 5000 * (a + 1); console.log(`  réponse sans audio (${j.candidates?.[0]?.finishReason || "?"}), nouvel essai dans ${w / 1000}s…`); await sleep(w); continue; }
     const pcm = wav.replace(/\.wav$/, ".pcm");
     writeFileSync(pcm, Buffer.from(d, "base64"));
+    // Rétention : on coupe les silences de début/fin du TTS et on accélère légèrement (TTS_TEMPO).
+    const trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05";
+    const af = `${trim},areverse,${trim},areverse,atempo=${TEMPO}`;
     execFileSync("ffmpeg", ["-y", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", pcm,
-      "-ar", "44100", "-ac", "2", wav], { stdio: "ignore" });
+      "-af", af, "-ar", "44100", "-ac", "2", wav], { stdio: "ignore" });
     return;
   }
   throw new Error("Gemini TTS: échec après plusieurs essais");
@@ -95,7 +99,7 @@ console.log("Voix:", engine);
 
 const timing = [];
 let cursor = 0;
-const GAP = 0.35; // respiration entre segments
+const GAP = 0.18; // respiration entre segments (court = rétention)
 for (const seg of segments) {
   const wav = join(AUDIO, `${seg.id}.wav`);
   if (useEL) await elevenlabs(seg.text, wav);
