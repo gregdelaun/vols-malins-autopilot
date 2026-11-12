@@ -182,14 +182,13 @@ const Outro: React.FC<{ text: string }> = ({ text }) => {
 
 // Sous-titres animés type karaoke, bas-centre
 const Captions: React.FC<{ cues: Cue[] }> = ({ cues }) => {
-  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  const f = useCurrentFrame(); const { fps, width, height } = useVideoConfig();
+  const wide = width > height; // 16:9 : sous-titres à droite pour ne pas couvrir la carte (en bas à gauche)
   const t = f / fps;
   const cue = cues.find((c) => t >= c.start && t < c.end);
   if (!cue) return null;
   const local = (t - cue.start) * fps;
   const pop = spring({ frame: local, fps, config: { damping: 12, stiffness: 200 } });
-  const { width, height } = useVideoConfig();
-  const wide = width > height; // 16:9 : sous-titres à droite pour ne pas couvrir la carte (en bas à gauche)
   return (
     <AbsoluteFill style={wide
       ? { justifyContent: "flex-end", alignItems: "flex-end", paddingBottom: 90, paddingRight: 80 }
