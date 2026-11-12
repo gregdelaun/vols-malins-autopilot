@@ -35,16 +35,15 @@ const Backdrop: React.FC<{ imgs: string[]; seed: number; durFrames: number }> = 
                    radial-gradient(1200px 1200px at 80% 85%, hsl(${(hue + 140) % 360},65%,20%), #0b1020 65%)`,
     }} />;
   }
-  const n = imgs.length;
-  const half = durFrames / n;
-  const idx = Math.min(n - 1, Math.floor(f / half));
-  const local = f - idx * half;
-  const p = Math.min(1, local / half);
-  const scale = interpolate(p, [0, 1], [1.14, 1.3]);
-  const dir = (seed + idx) % 2 === 0 ? 1 : -1;
-  const x = interpolate(p, [0, 1], [0, 45 * dir]);
-  const y = interpolate(p, [0, 1], [25, -25]);
-  const fade = interpolate(local, [0, 8], [idx === 0 ? 1 : 0, 1], { extrapolateRight: "clamp" });
+  // 1 SEULE photo par plan (Shorts ~12 s : couper au milieu = une image/seconde, fatigant),
+  // Ken Burns lent et discret, léger fondu d'entrée.
+  const idx = 0;
+  const p = Math.min(1, f / Math.max(1, durFrames));
+  const scale = interpolate(p, [0, 1], [1.06, 1.13]);
+  const dir = seed % 2 === 0 ? 1 : -1;
+  const x = interpolate(p, [0, 1], [0, 18 * dir]);
+  const y = interpolate(p, [0, 1], [8, -8]);
+  const fade = interpolate(f, [0, 6], [seed === 0 ? 1 : 0.35, 1], { extrapolateRight: "clamp" });
   return (
     <AbsoluteFill>
       <Img src={imgs[idx]} style={{
@@ -213,7 +212,9 @@ export const Deals: React.FC<Props> = ({ fares, script, timing, photos, captions
 
   const intro = seg("intro");
   const outro = seg("outro");
-  const introImgs = imgsOf(fares.deals[0].iata);
+  const firstImgs = imgsOf(fares.deals[0].iata);
+  // Hook = 2e photo de la 1re ville (si dispo) → la carte n°1 montre une autre vue, pas la même image 2×
+  const introImgs = firstImgs.length > 1 ? [firstImgs[1]] : firstImgs;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#0b1020" }}>
