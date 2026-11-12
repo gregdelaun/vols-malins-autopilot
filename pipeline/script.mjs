@@ -68,6 +68,10 @@ function validate(parsed) {
   if (parsed.title && !/charleroi/i.test(parsed.title)) {
     parsed.title = `${parsed.title} — depuis Charleroi`.slice(0, 95);
   }
+  // alerte/baisse : hook fixe (sinon Gemini cite parfois le prix d'une AUTRE ville que le gros prix affiché)
+  if (SHORT && ["alerte", "baisse"].includes(fares.angle?.key)) parsed.intro = template().intro;
+  // outro = appel à l'abonnement (1 Short viral à 1 100 vues = 0 abonné avec l'ancienne outro)
+  if (SHORT) parsed.outro = template().outro;
   // anti-doublon : le hook ne doit pas nommer la 1re ville (elle a sa carte juste après)
   if (SHORT && parsed.intro && parsed.intro.toLowerCase().includes(fares.deals[0].city.toLowerCase())) parsed.intro = template().intro;
   // ville + prix du 1er deal dans le titre (meilleur CTR constaté) — sinon titre template
@@ -107,7 +111,7 @@ function template() {
         `${fares.deals.length} vols aller-retour pas chers depuis Bruxelles-Charleroi, prix du jour.\n\n` +
         fares.deals.map((x, i) => `${i + 1}. ${x.city} — ${Math.round(x.total)}€`).join("\n") +
         `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers`,
-      outro: `Tu prends lequel ? Lien sur la chaîne !`,
+      outro: `Abonne-toi pour l'alerte de demain !`,
     };
   }
   return {

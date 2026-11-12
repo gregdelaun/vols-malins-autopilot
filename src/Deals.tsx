@@ -156,7 +156,7 @@ const Outro: React.FC<{ text: string }> = ({ text }) => {
   const pulse = 1 + 0.06 * Math.sin((f / fps) * 6);
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: 80 }}>
-      <div style={{ fontSize: 130, transform: `scale(${s})` }}>💬</div>
+      <div style={{ fontSize: 130, transform: `scale(${s})` }}>🔔</div>
       <div style={{
         fontSize: 56, color: "white", textAlign: "center", marginTop: 28, fontFamily: SANS,
         lineHeight: 1.2, fontWeight: 800, opacity: s, maxWidth: 900, textShadow: "0 6px 30px rgba(0,0,0,0.7)",
