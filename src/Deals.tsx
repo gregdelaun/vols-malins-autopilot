@@ -151,7 +151,8 @@ const Card: React.FC<{ deal: Deal; rank: number }> = ({ deal, rank }) => {
 };
 
 const Outro: React.FC<{ text: string }> = ({ text }) => {
-  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  const f = useCurrentFrame(); const { fps, width, height } = useVideoConfig();
+  const wide = width > height; // vidéo longue 16:9 : les liens de description y sont cliquables
   const s = spring({ frame: f, fps, config: { damping: 14 } });
   const pulse = 1 + 0.06 * Math.sin((f / fps) * 6);
   return (
@@ -166,7 +167,7 @@ const Outro: React.FC<{ text: string }> = ({ text }) => {
         marginTop: 46, transform: `scale(${pulse})`, background: "#ef4444",
         color: "white", fontSize: 54, fontWeight: 900, fontFamily: SANS,
         padding: "28px 60px", borderRadius: 60, boxShadow: "0 16px 50px rgba(239,68,68,0.5)",
-      }}>🔗 LIEN SUR LA CHAÎNE</div>
+      }}>{wide ? "🔗 LIENS EN DESCRIPTION" : "🔗 LIEN SUR LA CHAÎNE"}</div>
       <div style={{
         marginTop: 26, fontSize: 46, color: "#fde68a", fontFamily: SANS, fontWeight: 800,
         opacity: s, textShadow: "0 4px 20px rgba(0,0,0,0.8)",

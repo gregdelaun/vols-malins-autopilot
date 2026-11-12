@@ -25,6 +25,16 @@ export const RemotionRoot: React.FC = () => {
       height={1920}
       defaultProps={{ fares, script, timing, photos, captions, audio: staticFile("audio/narration.wav") }}
     />
+    {/* Vidéo longue hebdo en 16:9 : hors format Short → liens de description CLIQUABLES */}
+    <Composition
+      id="DealsWide"
+      component={Deals}
+      durationInFrames={durationInFrames}
+      fps={FPS}
+      width={1920}
+      height={1080}
+      defaultProps={{ fares, script, timing, photos, captions, audio: staticFile("audio/narration.wav") }}
+    />
     <Composition
       id="Thumbnail"
       component={Thumbnail}

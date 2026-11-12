@@ -46,6 +46,7 @@ const block =
 (MARKER ? "" : "\n⚠️ (liens non trackés — ajoute TRAVELPAYOUTS_MARKER dans .env)\n") +
 `━━━━━━━━━━━━━━━\n` +
 `📣 Rejoins le canal Telegram pour les bons plans en avant-première : ${TELEGRAM}\n` +
+(process.env.SHORT === "1" ? "" : `🗓️ Où partir mois par mois (tous les prix) : https://volsmalins.be/ou-partir/\n`) +
 `💡 Astuce : réserve ton vol ET ton hôtel via les liens ci-dessus — mêmes prix pour toi, et tu soutiens la chaîne. 🙏`;
 
 // Repart d'une description propre (retire un éventuel front/bloc déjà injecté si relancé)
