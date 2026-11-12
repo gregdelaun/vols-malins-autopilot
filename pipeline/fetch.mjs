@@ -24,8 +24,19 @@ const addDays = (n) => { const d = new Date(TODAY); d.setDate(d.getDate() + n); 
 
 // L'API plafonne à ~20 offres par appel → 3 fenêtres de dates fusionnées (plus de choix
 // de destinations pour les angles thématiques).
-const WINDOWS = [[3, 20], [18, 40], [38, 70]];
-async function fetchWindow([from, to]) {
+// ⚠️ L'API ne renvoie que ~18 destinations dans l'ordre ALPHABÉTIQUE des codes (A→C),
+// pas les moins chères → on interroge PAYS PAR PAYS (arrivalCountryCode) sur 2 fenêtres.
+const WINDOWS = [[3, 30], [28, 70]];
+async function countriesOf(origin) {
+  try {
+    const r = await fetch(`https://www.ryanair.com/api/views/locate/searchWidget/routes/en/airport/${origin}`,
+      { headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" } });
+    const j = await r.json();
+    return [...new Set((Array.isArray(j) ? j : []).map((x) => x.arrivalAirport?.country?.code).filter(Boolean))];
+  } catch { return []; }
+}
+const COUNTRIES = await countriesOf(ORIGIN);
+async function fetchWindow([from, to], country) {
   const url =
     `https://www.ryanair.com/api/farfnd/v4/roundTripFares?` +
     new URLSearchParams({
@@ -40,12 +51,17 @@ async function fetchWindow([from, to]) {
       language: A.lang,
       currency: "EUR",
       limit: "20",
+      ...(country ? { arrivalCountryCode: country } : {}),
     });
   const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
   if (!res.ok) { console.warn("HTTP", res.status, "fenêtre", from, to); return []; }
   return (await res.json()).fares || [];
 }
-const fares = (await Promise.all(WINDOWS.map(fetchWindow))).flat();
+const fares = [];
+for (const w of WINDOWS) for (const c of (COUNTRIES.length ? COUNTRIES : [null])) {
+  fares.push(...await fetchWindow(w, c));
+  await new Promise((r) => setTimeout(r, 250));
+}
 if (!fares.length) { console.error("Aucune offre Ryanair"); process.exit(1); }
 
 const deals = fares
