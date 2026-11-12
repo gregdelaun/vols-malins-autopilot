@@ -98,12 +98,28 @@ async function download(url, dest) {
   const r = await fetch(url); writeFileSync(dest, Buffer.from(await r.arrayBuffer()));
 }
 
+// Photo déjà vérifiée par le site (volsmalins.be, 1280 px horizontale, choisie par Gemini Vision)
+async function sitePhoto(iata, file) {
+  try {
+    const r = await fetch(`https://volsmalins.be/img/hero/${iata}.jpg`);
+    if (!r.ok) return false;
+    const b = Buffer.from(await r.arrayBuffer());
+    if (b.length < 5000) return false;
+    writeFileSync(file, b); return true;
+  } catch { return false; }
+}
+const SITE_FIRST = process.env.PHOTOS_SITE_FIRST === "1"; // vidéo longue 16:9 : photos horizontales du site
+
 const map = {};
 const report = [];
 for (const d of fares.deals) {
   const name = CITY_EN[d.city] || d.city;
   const co = COUNTRY_EN[d.country] || d.country;
   const dest = join(DIR, `${d.iata}.jpg`);
+  if (SITE_FIRST && await sitePhoto(d.iata, join(DIR, `${d.iata}_0.jpg`))) {
+    map[d.iata] = [`photos/${d.iata}_0.jpg`]; report.push({ city: d.city, n: 1, reason: "photo du site" });
+    console.log(`✓ ${d.city} — photo du site`); continue;
+  }
   try {
     const cands = await candidates(name, co);
     if (!cands.length) { console.log(`✗ ${d.city} (aucune candidate)`); continue; }
@@ -116,7 +132,13 @@ for (const d of fares.deals) {
         const idx = (Array.isArray(v.best) ? v.best : [v.best])
           .filter((i) => Number.isInteger(i) && i >= 0 && i < cands.length);
         if (idx.length) { picks = idx.map((i) => cands[i]); reason = v.reason || "ok"; }
-        else console.log(`  ⚠ ${d.city}: Gemini n'a validé aucune (${v.reason})`);
+        else {
+          console.log(`  ⚠ ${d.city}: Gemini n'a validé aucune (${v.reason})`);
+          // jamais une photo hors sujet (ex. bouteille d'huile pour « Cork ») : photo du site, sinon fond dégradé
+          if (await sitePhoto(d.iata, join(DIR, `${d.iata}_0.jpg`))) { map[d.iata] = [`photos/${d.iata}_0.jpg`]; console.log(`✓ ${d.city} — photo du site (repli)`); }
+          else console.log(`✗ ${d.city} — pas de photo fiable → fond dégradé`);
+          await sleep(1500); continue;
+        }
       } catch (e) { console.log(`  ⚠ vérif ${d.city}: ${e.message}`); }
       await sleep(1500); // respect quota
     }

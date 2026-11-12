@@ -8,6 +8,10 @@ const FLAG: Record<string, string> = {
   Italie: "🇮🇹", Suède: "🇸🇪", Hongrie: "🇭🇺", Espagne: "🇪🇸",
   France: "🇫🇷", Portugal: "🇵🇹", Allemagne: "🇩🇪", Grèce: "🇬🇷",
   "Royaume-Uni": "🇬🇧", Pologne: "🇵🇱", Maroc: "🇲🇦", Croatie: "🇭🇷",
+  Roumanie: "🇷🇴", Albanie: "🇦🇱", Irlande: "🇮🇪", Slovaquie: "🇸🇰", Lituanie: "🇱🇹", Lettonie: "🇱🇻",
+  Finlande: "🇫🇮", "Tchéquie": "🇨🇿", "République tchèque": "🇨🇿", Bulgarie: "🇧🇬", Malte: "🇲🇹",
+  Autriche: "🇦🇹", "Monténégro": "🇲🇪", "Bosnie-Herzégovine": "🇧🇦", Chypre: "🇨🇾", Jordanie: "🇯🇴",
+  Danemark: "🇩🇰", Norvège: "🇳🇴", Turquie: "🇹🇷", Belgique: "🇧🇪", "Pays-Bas": "🇳🇱",
 };
 const fdate = (s: string) =>
   new Intl.DateTimeFormat("fr-BE", { day: "numeric", month: "short" }).format(new Date(s));
@@ -184,8 +188,12 @@ const Captions: React.FC<{ cues: Cue[] }> = ({ cues }) => {
   if (!cue) return null;
   const local = (t - cue.start) * fps;
   const pop = spring({ frame: local, fps, config: { damping: 12, stiffness: 200 } });
+  const { width, height } = useVideoConfig();
+  const wide = width > height; // 16:9 : sous-titres à droite pour ne pas couvrir la carte (en bas à gauche)
   return (
-    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 60 }}>
+    <AbsoluteFill style={wide
+      ? { justifyContent: "flex-end", alignItems: "flex-end", paddingBottom: 90, paddingRight: 80 }
+      : { justifyContent: "flex-end", alignItems: "center", paddingBottom: 60 }}>
       <div style={{
         fontSize: 62, fontWeight: 900, color: "white", fontFamily: SANS, textAlign: "center",
         textTransform: "uppercase", letterSpacing: 0.5, maxWidth: 940, lineHeight: 1.1,

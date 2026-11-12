@@ -36,6 +36,7 @@ jobs:
         env:
           ORIGIN_IATA: CRL
           DEALS_COUNT: "10"
+          PHOTOS_SITE_FIRST: "1"   # photos horizontales déjà vérifiées par le site
           SITE_TELEGRAM: ${{ vars.SITE_TELEGRAM }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
