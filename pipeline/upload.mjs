@@ -84,7 +84,7 @@ const res = await yt.videos.insert({
   media: { body: createReadStream(VIDEO) },
 });
 const videoId = res.data.id;
-console.log(`✓ en ligne : https://youtu.be/${videoId}  (statut ${PRIVACY})`);
+console.log(`✓ en ligne : https://youtu.be/${videoId}  (${publishAt ? `sortie programmée ${publishAt}` : `statut ${PRIVACY}`})`);
 
 // Miniature personnalisée si présente
 const THUMB = join(ROOT, "out", "thumb.jpg");
