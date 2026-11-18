@@ -116,6 +116,19 @@ const ANGLES = [
 // ALERTE : si le site (vols-seo) a détecté AUJOURD'HUI une vraie baisse de prix sur une route
 // depuis Charleroi, le Short du jour devient une alerte (urgence = partage). Données publiques
 // du repo vols-seo (alerts_sent.json + price_history.json).
+// Anti-répétition : villes déjà en tête d'un Short ces 7 derniers jours (flux RSS public de la chaîne).
+// Lanzarote ×3 et Nador ×2 en une semaine faisaient chuter les vues (même vidéo = swipe).
+async function recentLeads() {
+  try {
+    const x = await (await fetch("https://www.youtube.com/feeds/videos.xml?channel_id=UCCOKQxLdQEg7myaYYI6GZZA")).text();
+    const since = Date.now() - 7 * 864e5;
+    return [...x.matchAll(/<entry>[\s\S]*?<title>([^<]*)<\/title>[\s\S]*?<published>([^<]*)/g)]
+      .filter(([, , d]) => Date.parse(d) > since).map(([, t]) => t.toLowerCase());
+  } catch { return []; }
+}
+const RECENT = SHORT ? await recentLeads() : [];
+const seen = (city) => RECENT.some((t) => t.includes(String(city).toLowerCase()));
+
 async function alertAngle() {
   if (process.env.ANGLE && process.env.ANGLE !== "alerte") return null;
   const RAW = "https://raw.githubusercontent.com/gregdelaun/vols-seo/main/data";
@@ -142,7 +155,7 @@ async function alertAngle() {
         };
         return { live, avg, pct: (avg - live.total) / avg };
       })
-      .filter((c) => c && c.pct >= 0.15)
+      .filter((c) => c && c.pct >= 0.15 && !seen(c.live.city))
       .sort((a, b) => b.pct - a.pct);
     if (cands[0]) return { ...cands[0], kind: "alerte" };
     // Pas d'alerte Telegram aujourd'hui → plus grosse VRAIE baisse du jour (≥10 % et ≥4 € sous
@@ -156,6 +169,7 @@ async function alertAngle() {
       if (pts.length < 3 || pts.at(-1)[0] !== today) continue;
       const r = routes.get(k);
       if (!r || !r.roundTrip || r.priceFrom == null || !r.departDate || !r.returnDate) continue;
+      if (seen(bl?.[r.dest]?.cityFr || r.destCity)) continue;
       const prev = pts.slice(0, -1).map(([, v]) => v);
       const avg = prev.reduce((a, b) => a + b, 0) / prev.length;
       const now = pts.at(-1)[1];
@@ -190,7 +204,8 @@ if (alert) {
   angle = [order[0], ANGLES[0]].find((a) => pool.filter(a.filter).length >= COUNT) || ANGLES[0];
   const themed = pool.filter(angle.filter);
   // Le moins cher du thème en tête (hook prix), les autres tournent jour après jour.
-  const POOL = themed.slice(0, Math.min(12, themed.length));
+  const fresh = themed.filter((d) => !seen(d.city));
+  const POOL = (fresh.length >= COUNT ? fresh : themed).slice(0, Math.min(12, themed.length));
   const picked = POOL.length ? [POOL[0]] : [];
   const rest = POOL.slice(1);
   const start = rest.length ? (dayIdx * (COUNT - 1)) % rest.length : 0;
