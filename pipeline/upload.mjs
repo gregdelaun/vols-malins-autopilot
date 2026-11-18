@@ -36,27 +36,40 @@ const yt = google.youtube({ version: "v3", auth: oauthClient() });
 
 // Anti-doublon : un run programmé ne republie pas si un Short est déjà sorti aujourd'hui
 // (ex. lancé à la main plus tôt). SKIP_IF_TODAY=1 posé par le workflow sur les runs « schedule ».
+let FARES = {};
+try { FARES = JSON.parse(readFileSync(join(ROOT, "data", "fares.json"), "utf8")); } catch { /* pas de fares */ }
+const CITY = FARES.originCity || "Charleroi";
+const isShort = /#shorts/i.test(script.title || "");
 if (process.env.SKIP_IF_TODAY === "1") {
+  // par aéroport : un Short « Paris » ne bloque pas le Short « Charleroi » (et la vidéo longue du dimanche non plus)
   const ch = await yt.channels.list({ part: "contentDetails", mine: true });
   const up = ch.data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
-  const last = up && (await yt.playlistItems.list({ part: "contentDetails", playlistId: up, maxResults: 1 })).data.items?.[0];
-  const when = last?.contentDetails?.videoPublishedAt;
-  if (when && when.slice(0, 10) === new Date().toISOString().slice(0, 10)) {
-    console.log(`Short déjà publié aujourd'hui (${when}) → pas de doublon.`); process.exit(0);
-  }
+  const items = up ? (await yt.playlistItems.list({ part: "snippet", playlistId: up, maxResults: 10 })).data.items || [] : [];
+  const today = new Date().toISOString().slice(0, 10);
+  const dup = items.find((i) => (i.snippet.publishedAt || "").slice(0, 10) === today
+    && /#shorts/i.test(i.snippet.title) === isShort && i.snippet.title.toLowerCase().includes(CITY.toLowerCase()));
+  if (dup) { console.log(`Déjà publié aujourd'hui pour ${CITY} (« ${dup.snippet.title} ») → pas de doublon.`); process.exit(0); }
+}
+// Heure de sortie fixe (PUBLISH_AT_UTC=HH:MM) : la vidéo est envoyée en privé programmé, YouTube la
+// publie à l'heure dite → plus de Shorts qui sortent à 23 h à cause des retards GitHub.
+let publishAt = null;
+if (PRIVACY === "public" && /^\d{1,2}:\d{2}$/.test(process.env.PUBLISH_AT_UTC || "")) {
+  const [h, m] = process.env.PUBLISH_AT_UTC.split(":").map(Number);
+  const t = new Date(); t.setUTCHours(h, m, 0, 0);
+  if (t - Date.now() > 10 * 60e3) publishAt = t.toISOString();
 }
 const tags = [
-  "Charleroi", "aéroport Charleroi", "Brussels South Charleroi", "Belgique",
-  "vols pas chers", "bons plans Belgique", "voyage pas cher", "Ryanair",
-  "bons plans voyage", "vol depuis la Belgique", "weekend pas cher",
+  ...(FARES.origin === "BVA"
+    ? ["Paris", "Paris Beauvais", "aéroport Beauvais", "vol depuis Paris", "France"]
+    : ["Charleroi", "aéroport Charleroi", "Brussels South Charleroi", "Belgique", "vol depuis la Belgique", "bons plans Belgique"]),
+  "vols pas chers", "voyage pas cher", "Ryanair",
+  "bons plans voyage", "weekend pas cher",
 ];
-// Tag du thème du Short (lu par le bilan hebdo pour comparer les thèmes)
-try {
-  const k = JSON.parse(readFileSync(join(ROOT, "data", "fares.json"), "utf8")).angle?.key;
-  if (k) tags.push(`theme-${k}`);
-} catch { /* pas de thème */ }
+// Tag du thème du Short (lu par le bilan hebdo pour comparer les thèmes) + aéroport
+if (FARES.angle?.key) tags.push(`theme-${FARES.angle.key}`);
+if (FARES.origin) tags.push(`origin-${FARES.origin}`);
 
-console.log(`Upload "${script.title}" (${PRIVACY})…`);
+console.log(`Upload "${script.title}" (${publishAt ? `programmé ${publishAt}` : PRIVACY})…`);
 const res = await yt.videos.insert({
   part: ["snippet", "status"],
   requestBody: {
@@ -64,7 +77,9 @@ const res = await yt.videos.insert({
       title: script.title.slice(0, 100), description: script.description, tags, categoryId: "19", // 19 = Travel & Events
       defaultLanguage: "fr", defaultAudioLanguage: "fr",
     },
-    status: { privacyStatus: PRIVACY, selfDeclaredMadeForKids: false },
+    status: publishAt
+      ? { privacyStatus: "private", publishAt, selfDeclaredMadeForKids: false }
+      : { privacyStatus: PRIVACY, selfDeclaredMadeForKids: false },
   },
   media: { body: createReadStream(VIDEO) },
 });

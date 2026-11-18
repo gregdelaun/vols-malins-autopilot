@@ -13,12 +13,19 @@ const fares = JSON.parse(readFileSync(DATA, "utf8"));
 const d = (s) => new Intl.DateTimeFormat("fr-BE", { day: "numeric", month: "long" }).format(new Date(s));
 
 const SHORT = process.env.SHORT === "1";
+// Multi-aéroport : Charleroi (public belge) ou Paris-Beauvais (public français, 86 % de nos vues).
+const CITY = fares.originCity || "Charleroi";
+const BE = (fares.market || "fr-be") === "fr-be";
+const PUBLIC = BE ? "public belge" : "public français";
+const LANGUE = BE ? "Français de Belgique" : "Français de France";
+const TAGS = BE ? "#Charleroi #Belgique #BonsPlansBelgique #VolsPasChers" : "#Paris #Beauvais #BonsPlansVoyage #VolsPasChers";
+const CITY_RE = new RegExp(CITY, "i");
 
 const DEALS_TXT = fares.deals
   .map((x, i) => `${i + 1}. ${x.city} (${x.country}) — ${Math.round(x.total)} euros aller-retour, ${x.depart} → ${x.retour}`)
   .join("\n");
 
-const PROMPT_LONG = `Tu es le scénariste d'une chaîne YouTube francophone (public belge) sur les bons plans vols.
+const PROMPT_LONG = `Tu es le scénariste d'une chaîne YouTube francophone (${PUBLIC}) sur les bons plans vols.
 Voici les offres réelles de la semaine (départ ${fares.originName}) :
 ${DEALS_TXT}
 
@@ -26,15 +33,15 @@ Rends un JSON STRICT, sans texte autour, avec :
 - "intro": 1 phrase d'accroche punchy (max 18 mots), ton direct, pas de "bonjour".
 - "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = 1 à 2 phrases vivantes mentionnant le prix et les dates, varie les formulations, ajoute un micro-argument concret par ville.
 - "outro": 2 phrases courtes : (a) rappelle que le lien du vol ET de l'hôtel est en description ; (b) appelle à s'abonner car les prix bougent vite.
-- "title": titre YouTube accrocheur < 80 caractères pensé pour la RECHERCHE YouTube/Google : OBLIGATOIREMENT "vols pas chers" et "Charleroi", le nombre de destinations, le meilleur prix et la période (ex: "Vols pas chers depuis Charleroi : top ${fares.deals.length} de la semaine dès 30€ ✈️ (${fares.weekLabel})").
-- "description": description YouTube avec la liste numérotée, un disclaimer prix/bagages, et ces hashtags à la fin : #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers #Voyage.
-Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
+- "title": titre YouTube accrocheur < 80 caractères pensé pour la RECHERCHE YouTube/Google : OBLIGATOIREMENT "vols pas chers" et "${CITY}", le nombre de destinations, le meilleur prix et la période (ex: "Vols pas chers depuis ${CITY} : top ${fares.deals.length} de la semaine dès 30€ ✈️ (${fares.weekLabel})").
+- "description": description YouTube avec la liste numérotée, un disclaimer prix/bagages, et ces hashtags à la fin : ${TAGS} #Voyage.
+${LANGUE}, tutoiement, zéro blabla IA. Le départ est toujours ${fares.originName} (${fares.origin}).
 IMPORTANT (texte lu à voix haute) : dans "intro", "items" et "outro", écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R".
 IMPORTANT (prix) : donne TOUJOURS les prix ARRONDIS à l'euro, SANS centimes ni décimales (ex: "35 euros", jamais "35,38"). N'invente pas de prix, utilise ceux donnés ci-dessus (déjà arrondis).`;
 
 const ANGLE_TXT = fares.angle?.prompt ? `ANGLE DU JOUR (respecte-le dans le hook, les phrases et le titre) — ${fares.angle.prompt}` : "";
 
-const PROMPT_SHORT = `Tu es le scénariste d'un YouTube SHORT francophone (public belge) sur les bons plans vols. Format vertical ULTRA-court (~15 secondes au total), rythme très rapide, zéro temps mort : nos stats montrent que les gens décrochent après 10 secondes, chaque mot compte.
+const PROMPT_SHORT = `Tu es le scénariste d'un YouTube SHORT francophone (${PUBLIC}) sur les bons plans vols. Format vertical ULTRA-court (~15 secondes au total), rythme très rapide, zéro temps mort : nos stats montrent que les gens décrochent après 10 secondes, chaque mot compte.
 Voici les ${fares.deals.length} offres réelles du jour (départ ${fares.originName}) :
 ${DEALS_TXT}
 
@@ -44,9 +51,9 @@ Rends un JSON STRICT, sans texte autour, avec :
 - "intro": un HOOK de max 9 mots, qui ne cite AUCUN nom de ville (la 1re ville est révélée juste après sur sa propre carte : la nommer dans le hook ferait doublon) qui scotche dans les 3 premières secondes, dans l'esprit de l'ANGLE ci-dessus, et qui cite le prix le plus bas.
 - "items": un tableau, un objet {"city","line"} par destination DANS LE MÊME ORDRE, "line" = UNE phrase ultra-courte (max 7 mots) avec la ville + le prix, ton punchy (ex: "Bologne, 35 euros aller-retour !"). Pas de dates (trop long à l'oral).
 - "outro": max 7 mots : une QUESTION + le lien (ex: "Tu prends lequel ? Lien sur la chaîne !"). Ne dis JAMAIS "en description" (les liens n'y sont pas cliquables sur les Shorts).
-- "title": titre YouTube Short < 70 caractères, un emoji, contenant le mot "Charleroi", OBLIGATOIREMENT le nom de la 1re destination (${fares.deals[0].city}) et son prix (${Math.round(fares.deals[0].total)}€) — nos Shorts avec « ville + prix » dans le titre font le plus de vues —, se terminant par " #Shorts". Le titre doit coller à l'ANGLE du jour et être formulé de façon originale : INTERDIT de commencer par "Vols Charleroi dès" (formule déjà trop utilisée sur la chaîne). Varie la structure : question, défi, comparaison, curiosité. Ex selon l'angle : "Marre de la pluie ? Soleil à 33€ depuis Charleroi ☀️ #Shorts", "Un week-end moins cher qu'un resto (Charleroi) 🍝 #Shorts", "3 villes que personne ne connaît, dès Charleroi 🤫 #Shorts".
-- "description": courte (3-4 lignes), la liste numérotée des ${fares.deals.length} villes+prix, un mini-disclaimer prix, et ces hashtags à la fin : #Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers.
-Français de Belgique, tutoiement, zéro blabla IA. Le départ est toujours Bruxelles-Charleroi (CRL).
+- "title": titre YouTube Short < 70 caractères, un emoji, contenant le mot "${CITY}", OBLIGATOIREMENT le nom de la 1re destination (${fares.deals[0].city}) et son prix (${Math.round(fares.deals[0].total)}€) — nos Shorts avec « ville + prix » dans le titre font le plus de vues —, se terminant par " #Shorts". Le titre doit coller à l'ANGLE du jour et être formulé de façon originale : INTERDIT de commencer par "Vols ${CITY} dès" (formule déjà trop utilisée sur la chaîne). Varie la structure : question, défi, comparaison, curiosité. Ex selon l'angle : "Marre de la pluie ? Soleil à 33€ depuis ${CITY} ☀️ #Shorts", "Un week-end moins cher qu'un resto (${CITY}) 🍝 #Shorts", "3 villes que personne ne connaît, dès ${CITY} 🤫 #Shorts".
+- "description": courte (3-4 lignes), la liste numérotée des ${fares.deals.length} villes+prix, un mini-disclaimer prix, et ces hashtags à la fin : #Shorts ${TAGS}.
+${LANGUE}, tutoiement, zéro blabla IA. Le départ est toujours ${fares.originName} (${fares.origin}).
 IMPORTANT (texte lu à voix haute) : écris toujours "aller-retour" EN TOUTES LETTRES, jamais "A/R". Reste BREF : chaque phrase doit se dire en quelques secondes.
 IMPORTANT (prix) : prix ARRONDIS à l'euro, SANS décimales (ex: "36 euros", jamais "36,20"). N'invente pas de prix, utilise ceux ci-dessus.`;
 
@@ -65,8 +72,8 @@ function validate(parsed) {
   parsed.outro = clean(parsed.outro);
   parsed.items = parsed.items.map((it) => ({ city: it.city, line: clean(it.line) }));
   // garde-fou ciblage : "Charleroi" DOIT être dans le titre
-  if (parsed.title && !/charleroi/i.test(parsed.title)) {
-    parsed.title = `${parsed.title} — depuis Charleroi`.slice(0, 95);
+  if (parsed.title && !CITY_RE.test(parsed.title)) {
+    parsed.title = `${parsed.title} — depuis ${CITY}`.slice(0, 95);
   }
   // alerte/baisse : hook fixe (sinon Gemini cite parfois le prix d'une AUTRE ville que le gros prix affiché)
   if (SHORT && ["alerte", "baisse"].includes(fares.angle?.key)) parsed.intro = template().intro;
@@ -77,7 +84,7 @@ function validate(parsed) {
   // ville + prix du 1er deal dans le titre (meilleur CTR constaté) — sinon titre template
   if (SHORT && parsed.title && !(parsed.title.toLowerCase().includes(fares.deals[0].city.toLowerCase()) && parsed.title.includes(String(Math.round(fares.deals[0].total))))) parsed.title = template().title;
   // anti-répétition : la formule "Vols Charleroi dès…" est bannie en mode Short
-  if (SHORT && parsed.title && /^\s*vols?\s+(depuis\s+)?charleroi\s+dès/i.test(parsed.title)) parsed.title = template().title;
+  if (SHORT && parsed.title && new RegExp(`^\\s*vols?\\s+(depuis\\s+)?${CITY}\\s+dès`, "i").test(parsed.title)) parsed.title = template().title;
   // garde-fou Short : "#Shorts" dans le titre (classification YouTube)
   if (SHORT && parsed.title && !/#shorts/i.test(parsed.title)) {
     parsed.title = `${parsed.title.slice(0, 85).trim()} #Shorts`;
@@ -96,31 +103,31 @@ function template() {
     return {
       items: fares.deals.map((x) => ({ city: x.city, line: `${x.city} : ${P(x)} euros aller-retour !` })),
       intro: fares.angle?.key === "alerte"
-        ? `Alerte ! Ce vol depuis Charleroi vient de chuter !`
+        ? `Alerte ! Ce vol depuis ${CITY} vient de chuter !`
         : fares.angle?.key === "baisse"
-        ? `Ce vol depuis Charleroi vient de baisser !`
-        : `${P(best)} euros l'aller-retour depuis Charleroi, sérieux ?!`,
+        ? `Ce vol depuis ${CITY} vient de baisser !`
+        : `${P(best)} euros l'aller-retour depuis ${CITY}, sérieux ?!`,
       title: ({
-        soleil: `☀️ ${best.city} à ${Math.round(best.total)}€ depuis Charleroi : bye bye la pluie #Shorts`,
-        weekend: `${best.city} à ${Math.round(best.total)}€ depuis Charleroi : le week-end moins cher qu'un resto 🍝 #Shorts`,
-        pepites: `${best.city} à ${Math.round(best.total)}€ depuis Charleroi : la pépite que personne ne connaît 🤫 #Shorts`,
-        baisse: `📉 ${best.city} à ${Math.round(best.total)}€ depuis Charleroi : le prix baisse #Shorts`,
-        alerte: `🚨 ${best.city} à ${Math.round(best.total)}€ depuis Charleroi : ça ne durera pas #Shorts`,
-      })[fares.angle?.key] || `${best.city} à ${Math.round(best.total)}€ l'aller-retour depuis Charleroi ?! ✈️ #Shorts`,
+        soleil: `☀️ ${best.city} à ${Math.round(best.total)}€ depuis ${CITY} : bye bye la pluie #Shorts`,
+        weekend: `${best.city} à ${Math.round(best.total)}€ depuis ${CITY} : le week-end moins cher qu'un resto 🍝 #Shorts`,
+        pepites: `${best.city} à ${Math.round(best.total)}€ depuis ${CITY} : la pépite que personne ne connaît 🤫 #Shorts`,
+        baisse: `📉 ${best.city} à ${Math.round(best.total)}€ depuis ${CITY} : le prix baisse #Shorts`,
+        alerte: `🚨 ${best.city} à ${Math.round(best.total)}€ depuis ${CITY} : ça ne durera pas #Shorts`,
+      })[fares.angle?.key] || `${best.city} à ${Math.round(best.total)}€ l'aller-retour depuis ${CITY} ?! ✈️ #Shorts`,
       description:
-        `${fares.deals.length} vols aller-retour pas chers depuis Bruxelles-Charleroi, prix du jour.\n\n` +
+        `${fares.deals.length} vols aller-retour pas chers depuis ${fares.originName}, prix du jour.\n\n` +
         fares.deals.map((x, i) => `${i + 1}. ${x.city} — ${Math.round(x.total)}€`).join("\n") +
-        `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts #Charleroi #Belgique #BonsPlansBelgique #VolsPasChers`,
+        `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts ${TAGS}`,
       outro: `Abonne-toi pour l'alerte de demain !`,
     };
   }
   return {
-    title: `✈️ ${fares.deals.length} vols pas chers depuis Charleroi — dès ${Math.round(best.total)}€ A/R`,
+    title: `✈️ ${fares.deals.length} vols pas chers depuis ${CITY} — dès ${Math.round(best.total)}€ A/R`,
     description:
-      `Les meilleures offres de vols aller-retour au départ de Bruxelles-Charleroi cette semaine.\n\n` +
+      `Les meilleures offres de vols aller-retour au départ de ${fares.originName} cette semaine.\n\n` +
       fares.deals.map((x, i) => `${i + 1}. ${x.city} (${x.country}) — ${Math.round(x.total)}€ | ${d(x.depart)} → ${d(x.retour)}`).join("\n") +
-      `\n\nPrix relevés le ${d(fares.generatedAt)} via Ryanair, hors bagages. Vérifiez avant de réserver.\n#voyage #volspaschers #charleroi`,
-    intro: `Voici les ${fares.deals.length} meilleurs vols pas chers au départ de Charleroi cette semaine. Le top à la fin.`,
+      `\n\nPrix relevés le ${d(fares.generatedAt)} via Ryanair, hors bagages. Vérifiez avant de réserver.\n${TAGS}`,
+    intro: `Voici les ${fares.deals.length} meilleurs vols pas chers au départ de ${CITY} cette semaine. Le top à la fin.`,
     items,
     outro: `Prix relevés aujourd'hui, ils bougent vite. Abonne-toi pour le classement de la semaine prochaine.`,
   };

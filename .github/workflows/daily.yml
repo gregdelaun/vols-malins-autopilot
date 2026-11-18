@@ -1,11 +1,13 @@
-name: Short quotidien (Charleroi)
+name: Short quotidien (Charleroi + Paris)
 
 on:
   schedule:
     # Tous les jours 16:00 UTC (= 17h/18h Bruxelles). Format Short : chaque jour
     # met en avant un TRIO de destinations DIFFÉRENT (rotation dans fetch.mjs) →
     # contenu unique quotidien, pas de duplication/bruit sur la chaîne.
-    - cron: "41 12 * * *"   # minute impaire = moins de retard GitHub ; vise ~16-19h Bruxelles
+    # Lancé tôt (les retards GitHub atteignent plusieurs heures) ; la vidéo part en « programmé »
+    # et YouTube la publie à heure fixe : Charleroi 17:00 UTC, Paris 17:30 UTC (18h / 18h30 Bruxelles-Paris).
+    - cron: "41 8 * * *"
   workflow_dispatch:
     inputs:
       airports:
@@ -40,7 +42,7 @@ jobs:
         run: |
           LIST="${{ github.event.inputs.airports }}"
           [ -z "$LIST" ] && LIST="${{ vars.AIRPORTS }}"
-          [ -z "$LIST" ] && LIST="CRL"   # défaut : Charleroi seul (ramper avant d'ajouter)
+          [ -z "$LIST" ] && LIST="CRL,BVA"   # Charleroi + Paris-Beauvais (86 % des vues viennent de France)
           JSON=$(echo "$LIST" | tr ',' '\n' | sed 's/[^A-Za-z]//g' | grep . | \
             awk 'BEGIN{printf"["}{printf"%s\"%s\"",(NR>1?",":""),$0}END{print"]"}')
           echo "matrix={\"airport\":$JSON}" >> "$GITHUB_OUTPUT"
@@ -119,6 +121,7 @@ jobs:
           # (sinon elle dort en privé). Surchargeable via repo variable YT_PRIVACY.
           YT_PRIVACY: ${{ vars.YT_PRIVACY || 'public' }}
           SKIP_IF_TODAY: ${{ github.event_name == 'schedule' && '1' || '' }}
+          PUBLISH_AT_UTC: ${{ github.event_name == 'schedule' && (matrix.airport == 'BVA' && '17:30' || '17:00') || '' }}
         run: node pipeline/upload.mjs
 
       - name: Alerte mail si échec

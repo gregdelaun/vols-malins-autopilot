@@ -90,10 +90,16 @@ const pool = Object.values(deals).sort((a, b) => a.total - b.total);
 const SHORT = process.env.SHORT === "1";
 const COUNT = parseInt(process.env.DEALS_COUNT || (SHORT ? "3" : "8"), 10);
 const dayIdx = Math.floor(Date.now() / 864e5); // index du jour (epoch/jour)
+// Alternance 1 jour sur 2 : « baisse de prix » / thème (soleil en priorité : 96 % de rétention,
+// seul Short qui a fait s'abonner). Décalée par aéroport → Charleroi et Paris n'ont pas le même format le même jour.
+const THEME_DAY = (dayIdx + (process.env.ORIGIN_IATA === "BVA" ? 1 : 0)) % 2 === 1;
+const PAYS = A.market === "fr-be" ? { adj: "belge", en: "en Belgique" } : { adj: "parisienne", en: "à Paris" };
 
 // ANGLES (mode Short) : un thème différent chaque jour → sélection, accroche visuelle,
 // couleur et titre différents. Évite que YouTube voie « la même vidéo » tous les jours.
 const SUN = new Set(["Espagne", "Portugal", "Maroc", "Grèce", "Malte", "Chypre", "Jordanie", "Égypte", "Tunisie", "Turquie", "Israël"]);
+// Espagne du nord = pluie : pas « soleil »
+const NORD_ES = new Set(["SDR", "BIO", "OVD", "SCQ", "VGO", "LCG", "ZAZ", "GRO", "REU", "VIT", "PNA", "LEN", "BCN"]);
 const FAMOUS = new Set(["BCN", "FCO", "CIA", "MAD", "LIS", "OPO", "DUB", "STN", "BGY", "MXP", "VCE", "TSF", "AGP", "ALC", "PMI",
   "BUD", "PRG", "ATH", "NAP", "MRS", "NCE", "BLQ", "PSA", "KRK", "VIE", "BER", "EDI", "SVQ", "VLC", "RAK", "FAO", "WMI", "MLA"]);
 const dow = (iso) => new Date(iso + "T12:00:00Z").getUTCDay(); // 0=dim … 4=jeu, 5=ven
@@ -103,11 +109,11 @@ const ANGLES = [
     filter: () => true,
     prompt: "Angle : les prix les plus bas du moment. Hook = le choc du prix." },
   { key: "soleil", line1: "MARRE DE LA PLUIE ?", line2: "CAP SUR LE SOLEIL", accent: "#facc15",
-    filter: (d) => SUN.has(d.country),
-    prompt: "Angle : fuir la grisaille belge, destinations ensoleillées. Hook = la pluie/le froid en Belgique vs le soleil pas cher. Ambiance chaleur, plage, terrasse." },
+    filter: (d) => SUN.has(d.country) && !NORD_ES.has(d.iata),
+    prompt: `Angle : fuir la grisaille ${PAYS.adj}, destinations ensoleillées. Hook = la pluie/le froid ${PAYS.en} vs le soleil pas cher. Ambiance chaleur, plage, terrasse.` },
   { key: "weekend", line1: "UN WEEK-END", line2: "AU PRIX D'UN RESTO", accent: "#f472b6",
     filter: (d) => [4, 5, 6].includes(dow(d.depart)) && nights(d) <= 4,
-    prompt: "Angle : escapade de week-end (départ jeudi/vendredi, 2-3 nuits) pour moins cher qu'un resto. Hook = comparaison avec le prix d'un resto/d'une soirée en Belgique." },
+    prompt: `Angle : escapade de week-end (départ jeudi/vendredi, 2-3 nuits) pour moins cher qu'un resto. Hook = comparaison avec le prix d'un resto/d'une soirée ${PAYS.en}.` },
   { key: "pepites", line1: `${COUNT} PÉPITES`, line2: "QUE PERSONNE NE CONNAÎT", accent: "#38bdf8",
     filter: (d) => !FAMOUS.has(d.iata),
     prompt: "Angle : destinations méconnues, hors des sentiers battus, sans les foules. Hook = curiosité (« tu ne connais sûrement pas… »)." },
@@ -162,6 +168,7 @@ async function alertAngle() {
     // la moyenne des jours précédents, prix du jour relevé). Les Shorts « prix qui chute » font
     // les meilleures vues : on en sort dès qu'une baisse réelle existe.
     if (process.env.ANGLE === "alerte") return null;
+    if (THEME_DAY && !process.env.ANGLE) return null; // jour « thème » : pas de simple baisse
     const drops = [];
     for (const [k, series] of Object.entries(hist.routes || {})) {
       if (!k.startsWith(`${ORIGIN}-`)) continue;
@@ -191,15 +198,17 @@ if (alert) {
   const { live, avg, pct, kind } = alert;
   angle = kind === "baisse"
     ? { key: "baisse", line1: "📉 PRIX EN BAISSE", line2: `−${Math.round(pct * 100)} % SUR CE VOL`, accent: "#fb923c",
-        prompt: `Angle : PRIX EN BAISSE. ${live.city} (${live.country}) est descendu à ${Math.round(live.total)} euros aller-retour, contre environ ${Math.round(avg)} euros en moyenne ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = la baisse de prix SANS nommer la ville (suspense : la ville est révélée juste après, ex « Ce vol depuis Charleroi vient de baisser de 17 pour cent ! »). Les 2 autres destinations sont des bonus. Titre : commence par 📉 et cite ${live.city} et le prix.` }
+        prompt: `Angle : PRIX EN BAISSE. ${live.city} (${live.country}) est descendu à ${Math.round(live.total)} euros aller-retour, contre environ ${Math.round(avg)} euros en moyenne ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = la baisse de prix SANS nommer la ville (suspense : la ville est révélée juste après, ex « Ce vol depuis ${A.city} vient de baisser de 17 pour cent ! »). Les 2 autres destinations sont des bonus. Titre : commence par 📉 et cite ${live.city} et le prix.` }
     : { key: "alerte", line1: "🚨 ALERTE PRIX", line2: `−${Math.round(pct * 100)} % : ÇA CHUTE`, accent: "#f87171",
-    prompt: `Angle : ALERTE BAISSE DE PRIX. ${live.city} (${live.country}) vient de chuter à ${Math.round(live.total)} euros aller-retour au lieu d'environ ${Math.round(avg)} euros ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = l'urgence SANS nommer la ville (suspense : elle est révélée juste après, ex « Alerte : ce vol depuis Charleroi vient de chuter ! »). Les 2 autres destinations sont des bonus en fin de liste. Titre : commence par 🚨 et cite ${live.city} et le prix.` };
+    prompt: `Angle : ALERTE BAISSE DE PRIX. ${live.city} (${live.country}) vient de chuter à ${Math.round(live.total)} euros aller-retour au lieu d'environ ${Math.round(avg)} euros ces derniers jours (moins ${Math.round(pct * 100)} pour cent). Hook = l'urgence SANS nommer la ville (suspense : elle est révélée juste après, ex « Alerte : ce vol depuis ${A.city} vient de chuter ! »). Les 2 autres destinations sont des bonus en fin de liste. Titre : commence par 🚨 et cite ${live.city} et le prix.` };
   // l'alerte en tête (pas de re-tri), puis les 2 moins chères autres destinations
   top = [live, ...pool.filter((d) => d.iata !== live.iata).slice(0, COUNT - 1)];
 } else if (SHORT) {
   // Angle du jour (forçable via ANGLE=soleil…), avec repli si pas assez d'offres pour ce thème.
   const forced = ANGLES.find((a) => a.key === process.env.ANGLE);
-  const order = forced ? [forced] : ANGLES.map((_, k) => ANGLES[(dayIdx + k) % ANGLES.length]);
+  const rot = ANGLES.map((_, k) => ANGLES[(dayIdx + k) % ANGLES.length]);
+  // jours thème : soleil d'abord sur 2 jours sur 3 (meilleure rétention), sinon rotation
+  const order = forced ? [forced] : (Math.floor(dayIdx / 2) % 3 !== 2 ? [ANGLES[1], ...rot] : rot);
   // Thème du jour ; s'il n'a pas assez d'offres → « top » (jamais le thème du lendemain, sinon doublon).
   angle = [order[0], ANGLES[0]].find((a) => pool.filter(a.filter).length >= COUNT) || ANGLES[0];
   const themed = pool.filter(angle.filter);
