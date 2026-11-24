@@ -18,11 +18,11 @@ const ddmm = (iso) => { const [, m, d] = iso.split("-"); return d + m; };
 function flightLink(d) {
   const path = `${fares.origin}${ddmm(d.depart)}${d.iata}${ddmm(d.retour)}1`;
   const base = `https://www.aviasales.com/search/${path}`;
-  return MARKER ? `${base}?marker=${MARKER}` : base;
+  return MARKER ? `${base}?marker=${MARKER}.yt` : base;
 }
 const hotelLink = (city) => {
   const base = `https://search.hotellook.com/?destination=${encodeURIComponent(city)}`;
-  return MARKER ? `${base}&marker=${MARKER}` : base;
+  return MARKER ? `${base}&marker=${MARKER}.yt` : base;
 };
 
 const hotelLines = fares.deals.map((d, i) =>
