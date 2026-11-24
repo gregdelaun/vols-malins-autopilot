@@ -135,6 +135,9 @@ async function recentLeads() {
 const RECENT = SHORT ? await recentLeads() : [];
 const seen = (city) => RECENT.some((t) => t.includes(String(city).toLowerCase()));
 
+// Le Maroc fait nos meilleures vues (Rabat 614, Marrakech 339, Fès 331) : à baisse comparable, il passe devant.
+const boost = (c) => c.pct * (/maroc|morocco/i.test(c.live.country) ? 1.5 : 1);
+
 async function alertAngle() {
   if (process.env.ANGLE && process.env.ANGLE !== "alerte") return null;
   const RAW = "https://raw.githubusercontent.com/gregdelaun/vols-seo/main/data";
@@ -162,7 +165,7 @@ async function alertAngle() {
         return { live, avg, pct: (avg - live.total) / avg };
       })
       .filter((c) => c && c.pct >= 0.15 && !seen(c.live.city))
-      .sort((a, b) => b.pct - a.pct);
+      .sort((a, b) => boost(b) - boost(a));
     if (cands[0]) return { ...cands[0], kind: "alerte" };
     // Pas d'alerte Telegram aujourd'hui → plus grosse VRAIE baisse du jour (≥10 % et ≥4 € sous
     // la moyenne des jours précédents, prix du jour relevé). Les Shorts « prix qui chute » font
@@ -187,7 +190,7 @@ async function alertAngle() {
         depart: r.departDate, retour: r.returnDate,
       }, avg, pct: (avg - now) / avg, kind: "baisse" });
     }
-    drops.sort((a, b) => b.pct - a.pct);
+    drops.sort((a, b) => boost(b) - boost(a));
     return drops[0] || null;
   } catch { return null; }
 }

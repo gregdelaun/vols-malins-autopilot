@@ -8,6 +8,9 @@ on:
     # Lancé tôt (les retards GitHub atteignent plusieurs heures) ; la vidéo part en « programmé »
     # et YouTube la publie à heure fixe : Charleroi 17:00 UTC, Paris 17:30 UTC (18h / 18h30 Bruxelles-Paris).
     - cron: "41 8 * * *"
+    # Secours : GitHub démarre parfois avec 8-12 h de retard. Le 1er run qui aboutit publie, les autres s'arrêtent (anti-doublon).
+    - cron: "17 6 * * *"
+    - cron: "53 11 * * *"
   workflow_dispatch:
     inputs:
       airports:
@@ -76,9 +79,12 @@ jobs:
             if curl -fsS https://raw.githubusercontent.com/gregdelaun/vols-seo/main/data/price_history.json | grep -q "\"$T\""; then echo "Prix du $T dispo"; exit 0; fi
             echo "Prix du $T pas encore là ($i/24), attente 5 min…"; sleep 300
           done
+          # Avant 13 h UTC, on laisse la main au run de secours suivant plutôt que de publier sans les baisses du jour.
+          if [ "$(date -u +%H)" -lt 13 ]; then echo "Pas de prix du jour : on laisse le prochain run s'en charger."; echo "SKIP_RUN=1" >> "$GITHUB_ENV"; exit 0; fi
           echo "Pas de prix du jour : on continue sans alerte."
 
       - name: Pipeline (${{ matrix.airport }})
+        if: env.SKIP_RUN != '1'
         env:
           ORIGIN_IATA: ${{ matrix.airport }}
           SHORT: "1"   # format YouTube Short : 3 destinations, ~30-40s, vertical
@@ -100,6 +106,7 @@ jobs:
           npx remotion still src/index.ts Thumbnail out/thumb.jpg --concurrency=1
 
       - name: Sauvegarde la vidéo (repost TikTok / Reels)
+        if: env.SKIP_RUN != '1'
         uses: actions/upload-artifact@v4
         with:
           name: short-${{ matrix.airport }}
@@ -110,7 +117,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload YouTube (${{ matrix.airport }})
-        if: github.event.inputs.publish != 'false'
+        if: github.event.inputs.publish != 'false' && env.SKIP_RUN != '1'
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}

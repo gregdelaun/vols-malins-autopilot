@@ -118,7 +118,10 @@ function template() {
         `${fares.deals.length} vols aller-retour pas chers depuis ${fares.originName}, prix du jour.\n\n` +
         fares.deals.map((x, i) => `${i + 1}. ${x.city} — ${Math.round(x.total)}€`).join("\n") +
         `\n\nPrix Ryanair hors bagages, susceptibles de changer.\n#Shorts ${TAGS}`,
-      outro: `Abonne-toi pour l'alerte de demain !`,
+      // Duel A ou B = question facile → commentaires (0 commentaire sur 30 vidéos avec l'ancienne outro)
+      outro: fares.deals.length >= 2
+        ? `${fares.deals[0].city} ou ${fares.deals[1].city} ? Dis-le en commentaire !`
+        : `Abonne-toi pour l'alerte de demain !`,
     };
   }
   return {
