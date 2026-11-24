@@ -138,6 +138,9 @@ const seen = (city) => RECENT.some((t) => t.includes(String(city).toLowerCase())
 // Le Maroc fait nos meilleures vues (Rabat 614, Marrakech 339, Fès 331) : à baisse comparable, il passe devant.
 const boost = (c) => c.pct * (/maroc|morocco/i.test(c.live.country) ? 1.5 : 1);
 
+// Un vol à 112 € « en baisse » n'accroche personne : la tête d'affiche reste un petit prix.
+const MAX_LEAD = 75;
+
 async function alertAngle() {
   if (process.env.ANGLE && process.env.ANGLE !== "alerte") return null;
   const RAW = "https://raw.githubusercontent.com/gregdelaun/vols-seo/main/data";
@@ -164,7 +167,7 @@ async function alertAngle() {
         };
         return { live, avg, pct: (avg - live.total) / avg };
       })
-      .filter((c) => c && c.pct >= 0.15 && !seen(c.live.city))
+      .filter((c) => c && c.pct >= 0.15 && !seen(c.live.city) && c.live.total <= MAX_LEAD)
       .sort((a, b) => boost(b) - boost(a));
     if (cands[0]) return { ...cands[0], kind: "alerte" };
     // Pas d'alerte Telegram aujourd'hui → plus grosse VRAIE baisse du jour (≥10 % et ≥4 € sous
@@ -184,6 +187,7 @@ async function alertAngle() {
       const avg = prev.reduce((a, b) => a + b, 0) / prev.length;
       const now = pts.at(-1)[1];
       if (avg - now < 4 || (avg - now) / avg < 0.10 || Math.abs(now - r.priceFrom) > 1) continue;
+      if (r.priceFrom > MAX_LEAD) continue;
       drops.push({ live: {
         city: bl?.[r.dest]?.cityFr || r.destCity, country: bl?.[r.dest]?.countryFr || r.country, iata: r.dest,
         priceOut: null, priceIn: null, total: Math.round(r.priceFrom * 100) / 100,
